@@ -494,7 +494,7 @@
       color: var(--ink-main);
     }
 
-    .amount-input:focus, .memo-input:focus, .small-num-input:focus, .edit-input:focus {
+    .amount-input:focus, .memo-input:focus, .small-num-input:focus, .edit-input:focus, .month-select:focus {
       outline: none;
       border-color: var(--purple);
       box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.15);
@@ -547,6 +547,44 @@
       cursor: pointer;
       box-shadow: 0 8px 18px rgba(20, 184, 166, 0.28);
       margin-top: 14px;
+    }
+
+    .confirm-closing-btn {
+      width: 100%;
+      height: 56px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(135deg, #A855F7, #EC4899);
+      color: #FFFFFF;
+      font-size: 17px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 10px 20px rgba(168, 85, 247, 0.28);
+      margin-top: 14px;
+    }
+
+    .month-select {
+      height: 42px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: #FFFDF9;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ink-main);
+    }
+
+    .closing-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: #FFFDF9;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 8px;
+      font-size: 14px;
     }
 
     .history-item {
@@ -988,7 +1026,7 @@
     <nav class="main-tabs" id="mainTabsNav">
       <button type="button" class="main-tab-btn active" data-tab="dashboard">ダッシュボード</button>
       <button type="button" class="main-tab-btn" data-tab="archive">過去ログ・集計</button>
-      <button type="button" class="main-tab-btn" data-tab="cardcheck">月末支払チェック</button>
+      <button type="button" class="main-tab-btn" data-tab="cardcheck">月次実績・確定</button>
       <button type="button" class="main-tab-btn" data-tab="settings">全体フロー・設定</button>
     </nav>
 
@@ -1071,38 +1109,61 @@
 
     <section id="tab-cardcheck" style="display:none;">
       <div class="card">
-        <h2 class="card-heading"><span>月末支払チェック（固定費込み）</span></h2>
+        <div class="period-header">
+          <h2 class="card-heading" style="margin:0;"><span>固定費実績の入力・貯金確定</span></h2>
+          <select id="closingMonthSelect" class="month-select"></select>
+        </div>
         <p style="font-size:14px;color:var(--ink-sub);margin:0 0 14px;">
-          カード利用額と固定費の合計が、手取り月収（<strong id="checkIncomeLabel">¥300,000</strong>）に収まるか確認します。
+          各固定費の当月実績を入力し、「この月の貯金を確定する」を押すと、確定した貯金額がリング貯金に反映されます（手取り月収 <strong id="closingIncomeLabel">¥300,000</strong> 基準）。
         </p>
+
         <div class="field-grid">
           <div class="field-row">
-            <span class="field-label">カード1 利用額</span>
-            <input type="number" class="small-num-input" id="card1Input" />
+            <span class="field-label">家賃（実績）</span>
+            <input type="number" class="small-num-input" data-actual-fixed="rent" />
           </div>
           <div class="field-row">
-            <span class="field-label">カード2 利用額</span>
-            <input type="number" class="small-num-input" id="card2Input" />
+            <span class="field-label">交通費（実績）</span>
+            <input type="number" class="small-num-input" data-actual-fixed="transport" />
           </div>
           <div class="field-row">
-            <span class="field-label">カード3 利用額</span>
-            <input type="number" class="small-num-input" id="card3Input" />
+            <span class="field-label">電気代（実績）</span>
+            <input type="number" class="small-num-input" data-actual-fixed="electricity" />
+          </div>
+          <div class="field-row">
+            <span class="field-label">ガス・水道代（実績）</span>
+            <input type="number" class="small-num-input" data-actual-fixed="gasWater" />
+          </div>
+          <div class="field-row">
+            <span class="field-label">通信・サブスク（実績）</span>
+            <input type="number" class="small-num-input" data-actual-fixed="telecom" />
+          </div>
+          <div class="field-row">
+            <span class="field-label">カード固定費分（実績）</span>
+            <input type="number" class="small-num-input" data-actual-fixed="cardFixed" />
           </div>
         </div>
 
         <div class="summary-banner" style="margin-top:14px;">
-          <div class="summary-banner-title">固定費合計 ＋ カード3枚合計</div>
-          <div class="summary-banner-val" id="monthEndTotalText">¥0</div>
-          <div style="font-size:13px;font-weight:700;color:var(--ink-sub);margin-top:4px;" id="monthEndBreakdownText"></div>
+          <div class="summary-banner-title">この月に貯金に回せる確定見込み額</div>
+          <div class="summary-banner-val" id="closingSavingsPreviewText">¥0</div>
+          <div style="font-size:13px;font-weight:700;color:var(--ink-sub);margin-top:4px;" id="closingBreakdownText"></div>
         </div>
 
-        <div class="judge-box judge-ok" id="monthEndJudgeBox"></div>
+        <div class="judge-box judge-ok" id="closingStatusBox"></div>
+
+        <button type="button" class="confirm-closing-btn" id="confirmClosingBtn">この月の貯金を確定する</button>
+      </div>
+
+      <div class="card">
+        <h2 class="card-heading"><span>月次確定ログ</span></h2>
+        <div id="closingHistoryList"></div>
       </div>
     </section>
 
     <section id="tab-settings" style="display:none;">
       <div class="card">
-        <h2 class="card-heading"><span>固定費の内訳（実数値入力）</span></h2>
+        <h2 class="card-heading"><span>固定費の内訳（基本設定・実数値入力）</span></h2>
         <div class="field-grid">
           <div class="field-row">
             <span class="field-label">家賃</span>
@@ -1160,7 +1221,7 @@
         </div>
 
         <div class="summary-banner">
-          <div class="summary-banner-title">毎月リング貯金に回る金額（自動計算）</div>
+          <div class="summary-banner-title">毎月リング貯金に回る金額（基本設定ベース）</div>
           <div class="summary-banner-val" id="autoRingMonthlyText">¥57,240 / 月</div>
         </div>
 
@@ -1185,8 +1246,18 @@
   <script>
     (function () {
       var GAS_API_URL = "https://script.google.com/macros/s/AKfycbymPP3T-QT6JW-5pel90lPNIxsK_T_QUUuhkHiBuY4OkoANvrJ4J1jj8LX5cWIoqB9gFQ/exec";
-      var STORAGE_KEY = "kakeibo_pop_app_stable_v3";
+      var STORAGE_KEY = "kakeibo_pop_app_stable_v4";
       var TODAY_STR = "2026-11-30";
+
+      var FIXED_KEYS = ["rent", "transport", "electricity", "gasWater", "telecom", "cardFixed"];
+      var FIXED_LABELS = {
+        rent: "家賃",
+        transport: "交通費",
+        electricity: "電気代",
+        gasWater: "ガス・水道代",
+        telecom: "通信・サブスク",
+        cardFixed: "カード固定費分"
+      };
 
       var DEFAULT_STATE = {
         income: 300000,
@@ -1202,11 +1273,7 @@
         specialMonthly: 40000,
         specialBase: 65000,
         ringBase: 180000,
-        cards: {
-          card1: 60000,
-          card2: 20000,
-          card3: 10000
-        },
+        monthlyClosings: {},
         periodType: "today",
         periodOffset: 0,
         expenses: [
@@ -1253,6 +1320,8 @@
       var state = loadLocal();
       var entryRows = [{ amount: "", memo: "", source: "daily" }];
       var archiveGranularity = "month";
+      var selectedClosingMonth = TODAY_STR.slice(0, 7);
+      var draftActualFixed = cloneObj(state.fixed);
       var hasUnsavedSettings = false;
       var editingExpenseId = null;
       var popupTimer = null;
@@ -1265,7 +1334,7 @@
           if (!p || typeof p !== "object") return cloneObj(DEFAULT_STATE);
           return Object.assign(cloneObj(DEFAULT_STATE), p, {
             fixed: Object.assign(cloneObj(DEFAULT_STATE.fixed), p.fixed || {}),
-            cards: Object.assign(cloneObj(DEFAULT_STATE.cards), p.cards || {}),
+            monthlyClosings: (p.monthlyClosings && typeof p.monthlyClosings === "object") ? p.monthlyClosings : {},
             expenses: Array.isArray(p.expenses) ? normalizeExpenses(p.expenses) : cloneObj(DEFAULT_STATE.expenses)
           });
         } catch (err) {
@@ -1317,7 +1386,7 @@
             specialMonthly: state.specialMonthly,
             specialBase: state.specialBase,
             ringBase: state.ringBase,
-            cards: cloneObj(state.cards),
+            monthlyClosings: cloneObj(state.monthlyClosings || {}),
             periodType: state.periodType,
             periodOffset: state.periodOffset
           }
@@ -1339,7 +1408,9 @@
               if (res.state && typeof res.state === "object") {
                 state = Object.assign(cloneObj(DEFAULT_STATE), res.state, {
                   fixed: Object.assign(cloneObj(DEFAULT_STATE.fixed), res.state.fixed || {}),
-                  cards: Object.assign(cloneObj(DEFAULT_STATE.cards), res.state.cards || {}),
+                  monthlyClosings: (res.state.monthlyClosings && typeof res.state.monthlyClosings === "object")
+                    ? res.state.monthlyClosings
+                    : (state.monthlyClosings || {}),
                   expenses: Array.isArray(res.expenses) && res.expenses.length > 0
                     ? normalizeExpenses(res.expenses)
                     : state.expenses
@@ -1347,10 +1418,10 @@
               } else if (Array.isArray(res.expenses) && res.expenses.length > 0) {
                 state.expenses = normalizeExpenses(res.expenses);
               }
+              draftActualFixed = cloneObj(state.fixed);
               hasUnsavedSettings = false;
               saveLocal();
               renderAll();
-              syncCardInputs(false);
               syncSettingInputs();
               setSyncStatus("", "シート同期済");
             })
@@ -1374,28 +1445,27 @@
           .replace(/>/g, "&gt;");
       }
 
+      function sumFixedObj(obj) {
+        var f = obj || {};
+        return FIXED_KEYS.reduce(function (acc, k) {
+          return acc + (Number(f[k]) || 0);
+        }, 0);
+      }
+
       function getFixedTotal() {
-        var f = state.fixed || {};
-        return (Number(f.rent) || 0) +
-               (Number(f.transport) || 0) +
-               (Number(f.electricity) || 0) +
-               (Number(f.gasWater) || 0) +
-               (Number(f.telecom) || 0) +
-               (Number(f.cardFixed) || 0);
+        return sumFixedObj(state.fixed);
       }
 
       function getMonthlyDailyBudget() {
         return (Number(state.dailyBudget) || 0) * 30;
       }
 
-      function getMonthlyRingSavings() {
-        return Math.max(
-          0,
-          (Number(state.income) || 0) -
-          getFixedTotal() -
-          getMonthlyDailyBudget() -
-          (Number(state.specialMonthly) || 0)
-        );
+      function getMonthlyRingSavings(customFixedObj) {
+        var fixedSum = customFixedObj ? sumFixedObj(customFixedObj) : getFixedTotal();
+        return (Number(state.income) || 0) -
+               fixedSum -
+               getMonthlyDailyBudget() -
+               (Number(state.specialMonthly) || 0);
       }
 
       function switchMainTab(tabName) {
@@ -1408,7 +1478,7 @@
         document.getElementById("tab-settings").style.display = tabName === "settings" ? "block" : "none";
 
         if (tabName === "archive") renderArchive();
-        if (tabName === "cardcheck") syncCardInputs(false);
+        if (tabName === "cardcheck") renderMonthClosing();
         if (tabName === "settings") syncSettingInputs();
       }
 
@@ -1479,11 +1549,12 @@
         var inc = Math.max(1, Number(state.income) || 300000);
         document.getElementById("flowIncomeText").textContent = yen(inc);
 
+        var ringMonthly = Math.max(0, getMonthlyRingSavings());
         var items = [
           { label: "固定費", val: getFixedTotal(), color: "#38BDF8" },
           { label: "日常枠(30日)", val: getMonthlyDailyBudget(), color: "#14B8A6" },
           { label: "特別費積立", val: Number(state.specialMonthly) || 0, color: "#FB923C" },
-          { label: "リング貯金", val: getMonthlyRingSavings(), color: "#A855F7" }
+          { label: "リング貯金", val: ringMonthly, color: "#A855F7" }
         ];
 
         document.getElementById("flowBar").innerHTML = items.map(function (it) {
@@ -1501,10 +1572,11 @@
           .filter(function (e) { return e.source === "special"; })
           .reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
 
+        var baseRingMonthly = Math.max(0, getMonthlyRingSavings());
         document.getElementById("specialTankVal").textContent = yen((Number(state.specialBase) || 0) - specialSpent);
         document.getElementById("specialTankSub").textContent = "毎月 +" + yen(state.specialMonthly) + " 積立";
         document.getElementById("ringSavingsVal").textContent = yen(state.ringBase);
-        document.getElementById("ringSavingsSub").textContent = "毎月 +" + yen(getMonthlyRingSavings()) + " 積立";
+        document.getElementById("ringSavingsSub").textContent = "基本設定 +" + yen(baseRingMonthly) + " / 月";
       }
 
       function renderPeriodReport() {
@@ -1968,40 +2040,131 @@
         }).join("");
       }
 
-      function syncCardInputs(shouldSync) {
-        document.getElementById("card1Input").value = state.cards.card1;
-        document.getElementById("card2Input").value = state.cards.card2;
-        document.getElementById("card3Input").value = state.cards.card3;
-        updateCardCheck(Boolean(shouldSync));
+      function buildMonthOptions() {
+        var base = parseDate(TODAY_STR);
+        var opts = [];
+        for (var offset = -5; offset <= 1; offset++) {
+          var dt = new Date(base.getFullYear(), base.getMonth() + offset, 1);
+          var ym = dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0");
+          var label = dt.getFullYear() + "年" + (dt.getMonth() + 1) + "月";
+          opts.push({ ym: ym, label: label });
+        }
+        return opts.reverse();
       }
 
-      function updateCardCheck(shouldSync) {
-        if (typeof shouldSync === "undefined") shouldSync = false;
-        var c1 = Number(document.getElementById("card1Input").value) || 0;
-        var c2 = Number(document.getElementById("card2Input").value) || 0;
-        var c3 = Number(document.getElementById("card3Input").value) || 0;
-        state.cards = { card1: c1, card2: c2, card3: c3 };
-        saveLocal();
-        if (shouldSync) syncStateToSheetNow();
+      function loadDraftForMonth(ym) {
+        var closings = state.monthlyClosings || {};
+        if (closings[ym] && closings[ym].fixedActual) {
+          draftActualFixed = Object.assign(cloneObj(state.fixed), closings[ym].fixedActual);
+        } else {
+          draftActualFixed = cloneObj(state.fixed);
+        }
+      }
 
-        var cardsSum = c1 + c2 + c3;
-        var fixedSum = getFixedTotal();
-        var totalPayment = fixedSum + cardsSum;
+      function renderMonthClosing() {
+        var selectEl = document.getElementById("closingMonthSelect");
+        var options = buildMonthOptions();
+        selectEl.innerHTML = options.map(function (o) {
+          var confirmedMark = (state.monthlyClosings && state.monthlyClosings[o.ym]) ? "（確定済）" : "";
+          return '<option value="' + o.ym + '"' + (o.ym === selectedClosingMonth ? ' selected' : '') + '>' + o.label + confirmedMark + '</option>';
+        }).join("");
+
+        FIXED_KEYS.forEach(function (k) {
+          var inp = document.querySelector('[data-actual-fixed="' + k + '"]');
+          if (inp) {
+            inp.value = draftActualFixed[k] != null ? draftActualFixed[k] : 0;
+          }
+        });
+
+        updateClosingPreview();
+        renderClosingHistory();
+      }
+
+      function updateClosingPreview() {
         var income = Number(state.income) || 300000;
-        var diff = income - totalPayment;
+        var actualFixedSum = sumFixedObj(draftActualFixed);
+        var dailyTotal = getMonthlyDailyBudget();
+        var specialMonthly = Number(state.specialMonthly) || 0;
+        var netSavings = income - actualFixedSum - dailyTotal - specialMonthly;
 
-        document.getElementById("checkIncomeLabel").textContent = yen(income);
-        document.getElementById("monthEndTotalText").textContent = yen(totalPayment);
-        document.getElementById("monthEndBreakdownText").textContent = "固定費 " + yen(fixedSum) + " ＋ カード3枚 " + yen(cardsSum);
+        document.getElementById("closingIncomeLabel").textContent = yen(income);
+        document.getElementById("closingSavingsPreviewText").textContent = yen(netSavings);
+        document.getElementById("closingBreakdownText").textContent =
+          "固定費実績 " + yen(actualFixedSum) + " ＋ 日常枠 " + yen(dailyTotal) + " ＋ 特別費積立 " + yen(specialMonthly);
 
-        var box = document.getElementById("monthEndJudgeBox");
-        if (diff >= 0) {
+        var existing = state.monthlyClosings && state.monthlyClosings[selectedClosingMonth];
+        var box = document.getElementById("closingStatusBox");
+        if (netSavings >= 0) {
           box.className = "judge-box judge-ok";
-          box.textContent = "30万円枠に収まっています！残り余力：" + yen(diff);
+          box.textContent = existing
+            ? selectedClosingMonth + " は確定済（現在 " + yen(existing.savingsAmount) + "）。再確定すると差額が反映されます。"
+            : selectedClosingMonth + " の確定でリング貯金に " + yen(netSavings) + " 反映されます。";
         } else {
           box.className = "judge-box judge-ng";
-          box.textContent = "手取り月収を " + yen(Math.abs(diff)) + " 超過しています！支払い調整を確認しましょう。";
+          box.textContent = "固定費実績と予算枠の合計が手取り月収を " + yen(Math.abs(netSavings)) + " 上回っています。確定するとその分リング貯金から差し引かれます。";
         }
+      }
+
+      function confirmMonthClosing() {
+        var ym = selectedClosingMonth || TODAY_STR.slice(0, 7);
+        var actualFixedCopy = cloneObj(draftActualFixed);
+        var newSavings = getMonthlyRingSavings(actualFixedCopy);
+        var closings = state.monthlyClosings || {};
+        var prev = closings[ym];
+        var prevSavings = prev ? (Number(prev.savingsAmount) || 0) : 0;
+        var delta = newSavings - prevSavings;
+
+        state.ringBase = (Number(state.ringBase) || 0) + delta;
+        closings[ym] = {
+          month: ym,
+          fixedActual: actualFixedCopy,
+          fixedTotal: sumFixedObj(actualFixedCopy),
+          savingsAmount: newSavings,
+          confirmedAt: new Date().toISOString()
+        };
+        state.monthlyClosings = closings;
+
+        saveLocal();
+        syncStateToSheetNow();
+        renderAll();
+        renderMonthClosing();
+
+        showPraisePopup({
+          img: "chara-celebrate.jpg",
+          animClass: "anim-celebrate",
+          badge: ym + " 貯金確定！",
+          msg: yen(newSavings) + " を月次貯金として確定しました！",
+          sub: "現在のリング貯金残高：" + yen(state.ringBase)
+        });
+      }
+
+      function renderClosingHistory() {
+        var listEl = document.getElementById("closingHistoryList");
+        var closings = state.monthlyClosings || {};
+        var keys = Object.keys(closings).sort(function (a, b) {
+          return a < b ? 1 : (a > b ? -1 : 0);
+        });
+
+        if (keys.length === 0) {
+          listEl.innerHTML = '<p style="color:var(--ink-sub);font-size:14px;margin:0;">まだ確定済みの月はありません。</p>';
+          return;
+        }
+
+        listEl.innerHTML = keys.map(function (ym) {
+          var item = closings[ym];
+          var parts = FIXED_KEYS.map(function (k) {
+            return FIXED_LABELS[k] + " " + yen(item.fixedActual && item.fixedActual[k] != null ? item.fixedActual[k] : 0);
+          }).join(" / ");
+          return (
+            '<div class="closing-item">' +
+              '<div>' +
+                '<div style="font-weight:900;">' + esc(ym) + '（固定費実績合計：' + yen(item.fixedTotal) + '）</div>' +
+                '<div style="font-size:12px;color:var(--ink-sub);">' + esc(parts) + '</div>' +
+              '</div>' +
+              '<strong style="font-size:16px;color:#6D28D9;white-space:nowrap;">' + yen(item.savingsAmount) + '</strong>' +
+            '</div>'
+          );
+        }).join("");
       }
 
       function syncSettingInputs() {
@@ -2036,6 +2199,9 @@
         renderStocks();
         renderPeriodReport();
         renderEntryRows();
+        if (document.getElementById("tab-cardcheck").style.display !== "none") {
+          updateClosingPreview();
+        }
       }
 
       function updateSettingDisplays() {
@@ -2052,6 +2218,9 @@
         updateSettingDisplays();
         if (document.getElementById("tab-archive").style.display !== "none") {
           renderArchive();
+        }
+        if (document.getElementById("tab-cardcheck").style.display !== "none") {
+          renderMonthClosing();
         }
       }
 
@@ -2094,11 +2263,21 @@
           ev.stopPropagation();
         });
 
-        ["card1Input", "card2Input", "card3Input"].forEach(function (id) {
-          document.getElementById(id).addEventListener("input", function () {
-            updateCardCheck(false);
+        document.getElementById("closingMonthSelect").addEventListener("change", function (ev) {
+          selectedClosingMonth = ev.target.value;
+          loadDraftForMonth(selectedClosingMonth);
+          renderMonthClosing();
+        });
+
+        document.querySelectorAll("[data-actual-fixed]").forEach(function (inp) {
+          inp.addEventListener("input", function () {
+            var key = inp.getAttribute("data-actual-fixed");
+            draftActualFixed[key] = Number(inp.value) || 0;
+            updateClosingPreview();
           });
         });
+
+        document.getElementById("confirmClosingBtn").addEventListener("click", confirmMonthClosing);
 
         document.querySelectorAll("[data-fixed]").forEach(function (inp) {
           inp.addEventListener("input", onSettingInput);
@@ -2114,16 +2293,18 @@
             animClass: "anim-bounce",
             badge: "設定を保存！",
             msg: "設定内容をスプレッドシートに同期しました！",
-            sub: "固定費合計：" + yen(getFixedTotal()) + " / 月間リング貯金：" + yen(getMonthlyRingSavings())
+            sub: "固定費合計：" + yen(getFixedTotal()) + " / 基本リング貯金：" + yen(getMonthlyRingSavings())
           });
         });
 
         document.getElementById("resetDefaultsBtn").addEventListener("click", function () {
           var keepExpenses = state.expenses;
+          var keepClosings = state.monthlyClosings;
           state = cloneObj(DEFAULT_STATE);
           state.expenses = keepExpenses;
+          state.monthlyClosings = keepClosings;
+          draftActualFixed = cloneObj(state.fixed);
           syncSettingInputs();
-          syncCardInputs(false);
           renderAll();
           syncStateToSheetNow();
         });

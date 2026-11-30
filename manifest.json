@@ -2,19 +2,22 @@
   "name": "家計簿",
   "short_name": "家計簿",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#FFFDF9",
   "theme_color": "#FFF8EE",
   "icons": [
     {
-      "src": "chara-happy.jpg",
+      "src": "chara-happy.png",
       "sizes": "192x192",
-      "type": "image/jpeg"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "chara-happy.jpg",
+      "src": "chara-happy.png",
       "sizes": "512x512",
-      "type": "image/jpeg"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

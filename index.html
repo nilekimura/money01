@@ -16,6 +16,7 @@
       --coral: #FF6B6B;
       --coral-soft: #FFE4E6;
       --orange: #FB923C;
+      --orange-soft: #FFEDD5;
       --yellow: #FACC15;
       --yellow-soft: #FEF9C3;
       --purple: #A855F7;
@@ -45,7 +46,7 @@
     }
 
     .app-container {
-      max-width: 520px;
+      max-width: 540px;
       margin: 0 auto;
       padding: 14px 14px 104px;
     }
@@ -104,6 +105,11 @@
       color: #854D0E;
     }
 
+    .sync-pill.dirty {
+      background: var(--orange-soft);
+      color: #9A3412;
+    }
+
     .sync-pill.error {
       background: var(--coral-soft);
       color: #BE123C;
@@ -121,8 +127,8 @@
 
     .main-tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
       margin-bottom: 14px;
     }
 
@@ -130,13 +136,14 @@
       background: var(--card-bg);
       border: 2px solid var(--border);
       border-radius: var(--radius-md);
-      padding: 12px 8px;
-      font-size: 14px;
+      padding: 11px 4px;
+      font-size: 13px;
       font-weight: 800;
       color: var(--ink-sub);
       cursor: pointer;
       transition: all 0.18s ease;
       box-shadow: var(--shadow-sm);
+      line-height: 1.25;
     }
 
     .main-tab-btn.active {
@@ -527,6 +534,20 @@
       transform: scale(0.98);
     }
 
+    .save-settings-btn {
+      width: 100%;
+      height: 54px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(135deg, #14B8A6, #0EA5E9);
+      color: #FFFFFF;
+      font-size: 17px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 18px rgba(20, 184, 166, 0.28);
+      margin-top: 14px;
+    }
+
     .history-item {
       display: flex;
       align-items: center;
@@ -679,6 +700,82 @@
       color: #BE123C;
     }
 
+    .group-card {
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 12px;
+      background: #FFFDF9;
+    }
+
+    .group-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .group-title {
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--ink-main);
+    }
+
+    .group-total {
+      font-size: 17px;
+      font-weight: 900;
+      color: #0F766E;
+    }
+
+    .breakdown-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .breakdown-box {
+      background: #FFFFFF;
+      border: 1.5px solid #E5E7EB;
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+
+    .breakdown-label {
+      color: var(--ink-sub);
+      font-weight: 700;
+    }
+
+    .breakdown-val {
+      font-size: 16px;
+      font-weight: 900;
+      margin-top: 2px;
+    }
+
+    .memo-summary-list {
+      background: #FFFFFF;
+      border: 1.5px solid #F1E7D8;
+      border-radius: 12px;
+      padding: 8px 12px;
+      margin-bottom: 8px;
+    }
+
+    .memo-summary-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 0;
+      border-bottom: 1px dashed #F3F4F6;
+    }
+
+    .memo-summary-row:last-child {
+      border-bottom: none;
+    }
+
     .popup-backdrop {
       position: fixed;
       inset: 0;
@@ -821,6 +918,7 @@
 
     <nav class="main-tabs" id="mainTabsNav">
       <button type="button" class="main-tab-btn active" data-tab="dashboard">ダッシュボード</button>
+      <button type="button" class="main-tab-btn" data-tab="archive">過去ログ・集計</button>
       <button type="button" class="main-tab-btn" data-tab="cardcheck">月末支払チェック</button>
       <button type="button" class="main-tab-btn" data-tab="settings">全体フロー・設定</button>
     </nav>
@@ -882,6 +980,23 @@
       <div class="card">
         <h2 class="card-heading"><span>最近の履歴</span><span id="historyCount" style="font-size:13px;color:var(--ink-sub);"></span></h2>
         <div id="historyList"></div>
+      </div>
+    </section>
+
+    <section id="tab-archive" style="display:none;">
+      <div class="card">
+        <div class="period-header">
+          <h2 class="card-heading" style="margin:0;"><span>過去ログ・期間別集計</span></h2>
+          <div class="period-tabs" id="archiveGranularityTabs">
+            <button type="button" class="period-btn active" data-gran="month">月毎</button>
+            <button type="button" class="period-btn" data-gran="week">週ごと</button>
+            <button type="button" class="period-btn" data-gran="day">日毎</button>
+          </div>
+        </div>
+        <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
+          月毎・週ごと・日毎の支出合計と、日常／特別費タンク・メモ（項目）ごとの内訳を確認できます。
+        </p>
+        <div id="archiveListContainer"></div>
       </div>
     </section>
 
@@ -980,6 +1095,7 @@
           <div class="summary-banner-val" id="autoRingMonthlyText">¥57,240 / 月</div>
         </div>
 
+        <button type="button" class="save-settings-btn" id="saveSettingsBtn">変更を保存（スプレッドシートに同期）</button>
         <button type="button" class="reset-btn" id="resetDefaultsBtn">初期設定に戻す</button>
       </div>
     </section>
@@ -1000,7 +1116,7 @@
   <script>
     (function () {
       var GAS_API_URL = "https://script.google.com/macros/s/AKfycbwzpxlXh7rpQJE-ihgxjh0FJA4P_GMLgJO_UgnJHYHD6b7T1SeZegyhVEtGVPj7cbk9jQ/exec";
-      var STORAGE_KEY = "kakeibo_pop_app_stable_v1";
+      var STORAGE_KEY = "kakeibo_pop_app_stable_v2";
       var TODAY_STR = "2026-11-30";
 
       var DEFAULT_STATE = {
@@ -1035,10 +1151,42 @@
         return JSON.parse(JSON.stringify(o));
       }
 
+      // 日付文字列を必ず YYYY-MM-DD に整形する（"Mon Nov 30 2026 00:00:00 GMT+0900..." 対策）
+      function normalizeDateStr(val) {
+        if (!val) return TODAY_STR;
+        if (val instanceof Date && !isNaN(val.getTime())) {
+          return formatDate(val);
+        }
+        var s = String(val).trim();
+        var m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+        if (m) {
+          return m[1] + "-" + String(Number(m[2])).padStart(2, "0") + "-" + String(Number(m[3])).padStart(2, "0");
+        }
+        var parsed = new Date(s);
+        if (!isNaN(parsed.getTime())) {
+          return formatDate(parsed);
+        }
+        return s.slice(0, 10) || TODAY_STR;
+      }
+
+      function normalizeExpenses(list) {
+        if (!Array.isArray(list)) return [];
+        return list.map(function (item, idx) {
+          return {
+            id: String(item.id || ("exp_" + idx)),
+            date: normalizeDateStr(item.date),
+            amount: Number(item.amount) || 0,
+            memo: String(item.memo || (item.source === "special" ? "特別費" : "日常支出")),
+            source: item.source === "special" ? "special" : "daily"
+          };
+        });
+      }
+
       var state = loadLocal();
       var entryRows = [{ amount: "", memo: "", source: "daily" }];
+      var archiveGranularity = "month";
+      var hasUnsavedSettings = false;
       var popupTimer = null;
-      var syncTimer = null;
 
       function loadLocal() {
         try {
@@ -1046,11 +1194,12 @@
           if (!raw) return cloneObj(DEFAULT_STATE);
           var p = JSON.parse(raw);
           if (!p || typeof p !== "object") return cloneObj(DEFAULT_STATE);
-          return Object.assign(cloneObj(DEFAULT_STATE), p, {
+          var merged = Object.assign(cloneObj(DEFAULT_STATE), p, {
             fixed: Object.assign(cloneObj(DEFAULT_STATE.fixed), p.fixed || {}),
             cards: Object.assign(cloneObj(DEFAULT_STATE.cards), p.cards || {}),
-            expenses: Array.isArray(p.expenses) ? p.expenses : cloneObj(DEFAULT_STATE.expenses)
+            expenses: Array.isArray(p.expenses) ? normalizeExpenses(p.expenses) : cloneObj(DEFAULT_STATE.expenses)
           });
+          return merged;
         } catch (err) {
           return cloneObj(DEFAULT_STATE);
         }
@@ -1079,6 +1228,7 @@
             headers: { "Content-Type": "text/plain;charset=utf-8" },
             body: JSON.stringify(payload)
           }).then(function () {
+            hasUnsavedSettings = false;
             setSyncStatus("", "シート同期済");
           }).catch(function () {
             setSyncStatus("error", "ローカル保存");
@@ -1088,25 +1238,22 @@
         }
       }
 
-      function scheduleSheetState() {
+      function syncStateToSheetNow() {
         saveLocal();
-        if (syncTimer) clearTimeout(syncTimer);
-        syncTimer = setTimeout(function () {
-          sendSheet({
-            action: "updateState",
-            state: {
-              income: state.income,
-              fixed: cloneObj(state.fixed),
-              dailyBudget: state.dailyBudget,
-              specialMonthly: state.specialMonthly,
-              specialBase: state.specialBase,
-              ringBase: state.ringBase,
-              cards: cloneObj(state.cards),
-              periodType: state.periodType,
-              periodOffset: state.periodOffset
-            }
-          });
-        }, 400);
+        sendSheet({
+          action: "updateState",
+          state: {
+            income: state.income,
+            fixed: cloneObj(state.fixed),
+            dailyBudget: state.dailyBudget,
+            specialMonthly: state.specialMonthly,
+            specialBase: state.specialBase,
+            ringBase: state.ringBase,
+            cards: cloneObj(state.cards),
+            periodType: state.periodType,
+            periodOffset: state.periodOffset
+          }
+        });
       }
 
       function pullSheet() {
@@ -1125,11 +1272,14 @@
                 state = Object.assign(cloneObj(DEFAULT_STATE), res.state, {
                   fixed: Object.assign(cloneObj(DEFAULT_STATE.fixed), res.state.fixed || {}),
                   cards: Object.assign(cloneObj(DEFAULT_STATE.cards), res.state.cards || {}),
-                  expenses: Array.isArray(res.expenses) && res.expenses.length > 0 ? res.expenses : state.expenses
+                  expenses: Array.isArray(res.expenses) && res.expenses.length > 0
+                    ? normalizeExpenses(res.expenses)
+                    : state.expenses
                 });
               } else if (Array.isArray(res.expenses) && res.expenses.length > 0) {
-                state.expenses = res.expenses;
+                state.expenses = normalizeExpenses(res.expenses);
               }
+              hasUnsavedSettings = false;
               saveLocal();
               renderAll();
               syncCardInputs(false);
@@ -1185,8 +1335,11 @@
           btn.classList.toggle("active", btn.getAttribute("data-tab") === tabName);
         });
         document.getElementById("tab-dashboard").style.display = tabName === "dashboard" ? "block" : "none";
+        document.getElementById("tab-archive").style.display = tabName === "archive" ? "block" : "none";
         document.getElementById("tab-cardcheck").style.display = tabName === "cardcheck" ? "block" : "none";
         document.getElementById("tab-settings").style.display = tabName === "settings" ? "block" : "none";
+
+        if (tabName === "archive") renderArchive();
         if (tabName === "cardcheck") syncCardInputs(false);
         if (tabName === "settings") syncSettingInputs();
       }
@@ -1194,7 +1347,7 @@
       function setPeriod(type) {
         state.periodType = type;
         state.periodOffset = 0;
-        scheduleSheetState();
+        saveLocal();
         renderPeriodReport();
       }
 
@@ -1203,12 +1356,13 @@
         var next = state.periodOffset + delta;
         if (next > 0) return;
         state.periodOffset = next;
-        scheduleSheetState();
+        saveLocal();
         renderPeriodReport();
       }
 
       function parseDate(str) {
-        var p = String(str || TODAY_STR).split("-").map(Number);
+        var norm = normalizeDateStr(str);
+        var p = norm.split("-").map(Number);
         return new Date(p[0] || 2026, (p[1] || 11) - 1, p[2] || 30);
       }
 
@@ -1286,7 +1440,7 @@
       }
 
       function renderPeriodReport() {
-        document.querySelectorAll(".period-btn").forEach(function (b) {
+        document.querySelectorAll("#periodTabs .period-btn").forEach(function (b) {
           b.classList.toggle("active", b.getAttribute("data-period") === state.periodType);
         });
 
@@ -1302,7 +1456,10 @@
         document.getElementById("periodRangeLabel").textContent = win.label;
 
         var dailySpent = (state.expenses || [])
-          .filter(function (e) { return e.source === "daily" && e.date >= win.start && e.date <= win.end; })
+          .filter(function (e) {
+            var d = normalizeDateStr(e.date);
+            return e.source === "daily" && d >= win.start && d <= win.end;
+          })
           .reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
 
         var ratio = win.budget > 0 ? Math.min(100, (dailySpent / win.budget) * 100) : 0;
@@ -1441,7 +1598,7 @@
         renderAll();
 
         var todayDailyTotal = (state.expenses || [])
-          .filter(function (e) { return e.date === TODAY_STR && e.source === "daily"; })
+          .filter(function (e) { return normalizeDateStr(e.date) === TODAY_STR && e.source === "daily"; })
           .reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
 
         var hasSpecial = addedItems.some(function (x) { return x.source === "special"; });
@@ -1497,12 +1654,13 @@
 
         list.innerHTML = expenses.slice(0, 30).map(function (item) {
           var isSpecial = item.source === "special";
+          var cleanDate = normalizeDateStr(item.date);
           return (
             '<div class="history-item">' +
               '<div class="history-main">' +
                 '<div class="history-top">' +
                   '<span class="tag-pill ' + (isSpecial ? "tag-special" : "tag-daily") + '">' + (isSpecial ? "特別費タンク" : "日常") + '</span>' +
-                  '<span class="history-date">' + esc(item.date) + '</span>' +
+                  '<span class="history-date">' + esc(cleanDate) + '</span>' +
                 '</div>' +
                 '<div class="history-memo">' + esc(item.memo) + '</div>' +
               '</div>' +
@@ -1525,6 +1683,128 @@
         });
       }
 
+      function getGroupKeyAndLabel(dateStr, gran) {
+        var clean = normalizeDateStr(dateStr);
+        var dt = parseDate(clean);
+        if (gran === "day") {
+          return { key: clean, label: clean };
+        }
+        if (gran === "week") {
+          // 月曜始まりの週を計算
+          var dayOfWeek = (dt.getDay() + 6) % 7;
+          var mon = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() - dayOfWeek);
+          var sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+          return {
+            key: formatDate(mon),
+            label: formatDate(mon) + " 〜 " + formatDate(sun)
+          };
+        }
+        var y = dt.getFullYear();
+        var m = dt.getMonth() + 1;
+        return {
+          key: y + "-" + String(m).padStart(2, "0"),
+          label: y + "年" + m + "月"
+        };
+      }
+
+      function renderArchive() {
+        document.querySelectorAll("#archiveGranularityTabs .period-btn").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-gran") === archiveGranularity);
+        });
+
+        var container = document.getElementById("archiveListContainer");
+        var expenses = state.expenses || [];
+        if (expenses.length === 0) {
+          container.innerHTML = '<p style="color:var(--ink-sub);">表示できる記録がありません。</p>';
+          return;
+        }
+
+        var groupsMap = {};
+        expenses.forEach(function (item) {
+          var amt = Number(item.amount) || 0;
+          var info = getGroupKeyAndLabel(item.date, archiveGranularity);
+          if (!groupsMap[info.key]) {
+            groupsMap[info.key] = {
+              key: info.key,
+              label: info.label,
+              total: 0,
+              daily: 0,
+              special: 0,
+              byMemo: {},
+              items: []
+            };
+          }
+          var g = groupsMap[info.key];
+          g.total += amt;
+          if (item.source === "special") {
+            g.special += amt;
+          } else {
+            g.daily += amt;
+          }
+          var memoKey = String(item.memo || (item.source === "special" ? "特別費" : "日常支出")).trim();
+          g.byMemo[memoKey] = (g.byMemo[memoKey] || 0) + amt;
+          g.items.push({
+            date: normalizeDateStr(item.date),
+            memo: memoKey,
+            amount: amt,
+            source: item.source
+          });
+        });
+
+        var sortedKeys = Object.keys(groupsMap).sort(function (a, b) {
+          return a < b ? 1 : (a > b ? -1 : 0);
+        });
+
+        container.innerHTML = sortedKeys.map(function (k) {
+          var g = groupsMap[k];
+          var memoEntries = Object.keys(g.byMemo).sort(function (m1, m2) {
+            return g.byMemo[m2] - g.byMemo[m1];
+          });
+
+          var memoHtml = memoEntries.map(function (mName) {
+            return (
+              '<div class="memo-summary-row">' +
+                '<span>' + esc(mName) + '</span>' +
+                '<span>' + yen(g.byMemo[mName]) + '</span>' +
+              '</div>'
+            );
+          }).join("");
+
+          var detailHtml = g.items.map(function (it) {
+            var isSp = it.source === "special";
+            return (
+              '<div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:4px 0;color:#4B5563;">' +
+                '<span><span class="tag-pill ' + (isSp ? "tag-special" : "tag-daily") + '" style="margin-right:6px;">' + (isSp ? "特別費" : "日常") + '</span>' + esc(it.date) + ' ・ ' + esc(it.memo) + '</span>' +
+                '<strong style="color:#1F2937;">' + yen(it.amount) + '</strong>' +
+              '</div>'
+            );
+          }).join("");
+
+          return (
+            '<div class="group-card">' +
+              '<div class="group-header">' +
+                '<span class="group-title">' + esc(g.label) + '</span>' +
+                '<span class="group-total">合計 ' + yen(g.total) + '</span>' +
+              '</div>' +
+              '<div class="breakdown-grid">' +
+                '<div class="breakdown-box">' +
+                  '<div class="breakdown-label">日常支出</div>' +
+                  '<div class="breakdown-val" style="color:#0F766E;">' + yen(g.daily) + '</div>' +
+                '</div>' +
+                '<div class="breakdown-box">' +
+                  '<div class="breakdown-label">特別費タンク</div>' +
+                  '<div class="breakdown-val" style="color:#BE123C;">' + yen(g.special) + '</div>' +
+                '</div>' +
+              '</div>' +
+              '<div style="font-size:12px;font-weight:800;color:var(--ink-sub);margin-bottom:4px;">項目（メモ）別内訳</div>' +
+              '<div class="memo-summary-list">' + memoHtml + '</div>' +
+              '<div style="font-size:12px;font-weight:800;color:var(--ink-sub);margin-top:8px;margin-bottom:2px;">明細（' + g.items.length + '件）</div>' +
+              detailHtml +
+            '</div>'
+          );
+        }).join("");
+      }
+
       function syncCardInputs(shouldSync) {
         document.getElementById("card1Input").value = state.cards.card1;
         document.getElementById("card2Input").value = state.cards.card2;
@@ -1533,13 +1813,13 @@
       }
 
       function updateCardCheck(shouldSync) {
-        if (typeof shouldSync === "undefined") shouldSync = true;
+        if (typeof shouldSync === "undefined") shouldSync = false;
         var c1 = Number(document.getElementById("card1Input").value) || 0;
         var c2 = Number(document.getElementById("card2Input").value) || 0;
         var c3 = Number(document.getElementById("card3Input").value) || 0;
         state.cards = { card1: c1, card2: c2, card3: c3 };
-        if (shouldSync) scheduleSheetState();
-        else saveLocal();
+        saveLocal();
+        if (shouldSync) syncStateToSheetNow();
 
         var cardsSum = c1 + c2 + c3;
         var fixedSum = getFixedTotal();
@@ -1574,7 +1854,8 @@
         updateSettingDisplays();
       }
 
-      function onSettingChange() {
+      // 設定変更時はローカルと画面だけ更新し、スプレッドシート同期は「変更を保存」ボタン押下時のみ行う
+      function onSettingInput() {
         document.querySelectorAll("[data-fixed]").forEach(function (inp) {
           var key = inp.getAttribute("data-fixed");
           state.fixed[key] = Number(inp.value) || 0;
@@ -1585,7 +1866,9 @@
         state.specialBase = Number(document.getElementById("specialBaseInput").value) || 0;
         state.ringBase = Number(document.getElementById("ringBaseInput").value) || 0;
 
-        scheduleSheetState();
+        hasUnsavedSettings = true;
+        saveLocal();
+        setSyncStatus("dirty", "未保存の変更あり");
         updateSettingDisplays();
         renderFlowBar();
         renderStocks();
@@ -1605,6 +1888,9 @@
         renderEntryRows();
         renderHistory();
         updateSettingDisplays();
+        if (document.getElementById("tab-archive").style.display !== "none") {
+          renderArchive();
+        }
       }
 
       function bindEvents() {
@@ -1614,9 +1900,16 @@
           });
         });
 
-        document.querySelectorAll(".period-btn").forEach(function (btn) {
+        document.querySelectorAll("#periodTabs .period-btn").forEach(function (btn) {
           btn.addEventListener("click", function () {
             setPeriod(btn.getAttribute("data-period"));
+          });
+        });
+
+        document.querySelectorAll("#archiveGranularityTabs .period-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            archiveGranularity = btn.getAttribute("data-gran");
+            renderArchive();
           });
         });
 
@@ -1641,25 +1934,36 @@
 
         ["card1Input", "card2Input", "card3Input"].forEach(function (id) {
           document.getElementById(id).addEventListener("input", function () {
-            updateCardCheck(true);
+            updateCardCheck(false);
           });
         });
 
         document.querySelectorAll("[data-fixed]").forEach(function (inp) {
-          inp.addEventListener("input", onSettingChange);
+          inp.addEventListener("input", onSettingInput);
         });
         ["incomeInput", "dailyBudgetInput", "specialMonthlyInput", "specialBaseInput", "ringBaseInput"].forEach(function (id) {
-          document.getElementById(id).addEventListener("input", onSettingChange);
+          document.getElementById(id).addEventListener("input", onSettingInput);
+        });
+
+        document.getElementById("saveSettingsBtn").addEventListener("click", function () {
+          syncStateToSheetNow();
+          showPraisePopup({
+            img: "chara-happy.jpg",
+            animClass: "anim-bounce",
+            badge: "設定を保存！",
+            msg: "設定内容をスプレッドシートに同期しました！",
+            sub: "固定費合計：" + yen(getFixedTotal()) + " / 月間リング貯金：" + yen(getMonthlyRingSavings())
+          });
         });
 
         document.getElementById("resetDefaultsBtn").addEventListener("click", function () {
           var keepExpenses = state.expenses;
           state = cloneObj(DEFAULT_STATE);
           state.expenses = keepExpenses;
-          scheduleSheetState();
           syncSettingInputs();
           syncCardInputs(false);
           renderAll();
+          syncStateToSheetNow();
         });
       }
 

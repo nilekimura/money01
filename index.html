@@ -494,7 +494,7 @@
       color: var(--ink-main);
     }
 
-    .amount-input:focus, .memo-input:focus, .small-num-input:focus {
+    .amount-input:focus, .memo-input:focus, .small-num-input:focus, .edit-input:focus {
       outline: none;
       border-color: var(--purple);
       box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.15);
@@ -608,13 +608,26 @@
     .history-right {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 6px;
+      flex-shrink: 0;
     }
 
     .history-amount {
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 900;
       white-space: nowrap;
+      margin-right: 2px;
+    }
+
+    .edit-btn {
+      border: none;
+      background: var(--sky);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 7px 10px;
+      border-radius: 10px;
+      cursor: pointer;
     }
 
     .del-btn {
@@ -624,6 +637,61 @@
       font-size: 13px;
       font-weight: 800;
       padding: 7px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .edit-box {
+      width: 100%;
+      background: #FFFBEB;
+      border: 2px solid #FDE68A;
+      border-radius: 14px;
+      padding: 10px;
+    }
+
+    .edit-row-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .edit-input {
+      width: 100%;
+      height: 40px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1.5px solid #CBD5E1;
+      background: #FFFFFF;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink-main);
+    }
+
+    .edit-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .edit-save-btn {
+      border: none;
+      background: var(--mint);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 7px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .edit-cancel-btn {
+      border: 1.5px solid #D1D5DB;
+      background: #FFFFFF;
+      color: #4B5563;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 7px 12px;
       border-radius: 10px;
       cursor: pointer;
     }
@@ -1117,7 +1185,7 @@
   <script>
     (function () {
       var GAS_API_URL = "https://script.google.com/macros/s/AKfycbwzpxlXh7rpQJE-ihgxjh0FJA4P_GMLgJO_UgnJHYHD6b7T1SeZegyhVEtGVPj7cbk9jQ/exec";
-      var STORAGE_KEY = "kakeibo_pop_app_stable_v2";
+      var STORAGE_KEY = "kakeibo_pop_app_stable_v3";
       var TODAY_STR = "2026-11-30";
 
       var DEFAULT_STATE = {
@@ -1152,7 +1220,6 @@
         return JSON.parse(JSON.stringify(o));
       }
 
-      // 日付文字列を必ず YYYY-MM-DD に整形する（"Mon Nov 30 2026 00:00:00 GMT+0900..." 対策）
       function normalizeDateStr(val) {
         if (!val) return TODAY_STR;
         if (val instanceof Date && !isNaN(val.getTime())) {
@@ -1187,6 +1254,7 @@
       var entryRows = [{ amount: "", memo: "", source: "daily" }];
       var archiveGranularity = "month";
       var hasUnsavedSettings = false;
+      var editingExpenseId = null;
       var popupTimer = null;
 
       function loadLocal() {
@@ -1195,12 +1263,11 @@
           if (!raw) return cloneObj(DEFAULT_STATE);
           var p = JSON.parse(raw);
           if (!p || typeof p !== "object") return cloneObj(DEFAULT_STATE);
-          var merged = Object.assign(cloneObj(DEFAULT_STATE), p, {
+          return Object.assign(cloneObj(DEFAULT_STATE), p, {
             fixed: Object.assign(cloneObj(DEFAULT_STATE.fixed), p.fixed || {}),
             cards: Object.assign(cloneObj(DEFAULT_STATE.cards), p.cards || {}),
             expenses: Array.isArray(p.expenses) ? normalizeExpenses(p.expenses) : cloneObj(DEFAULT_STATE.expenses)
           });
-          return merged;
         } catch (err) {
           return cloneObj(DEFAULT_STATE);
         }
@@ -1643,6 +1710,58 @@
         }
       }
 
+      function startEditExpense(id) {
+        editingExpenseId = id;
+        renderHistory();
+      }
+
+      function cancelEditExpense() {
+        editingExpenseId = null;
+        renderHistory();
+      }
+
+      function saveEditedExpense(id) {
+        var dateEl = document.getElementById("edit-date-" + id);
+        var sourceEl = document.getElementById("edit-source-" + id);
+        var memoEl = document.getElementById("edit-memo-" + id);
+        var amountEl = document.getElementById("edit-amount-" + id);
+
+        var nextAmount = Number(amountEl ? amountEl.value : 0);
+        if (!Number.isFinite(nextAmount) || nextAmount <= 0) {
+          showPraisePopup({
+            img: "chara-happy.jpg",
+            animClass: "anim-bounce",
+            badge: "ちょっと確認",
+            msg: "金額は1円以上で入力してくださいね！",
+            sub: "修正をやり直すか、キャンセルを押してください"
+          });
+          return;
+        }
+
+        var nextSource = sourceEl && sourceEl.value === "special" ? "special" : "daily";
+        var nextDate = normalizeDateStr(dateEl ? dateEl.value : TODAY_STR);
+        var nextMemo = (memoEl ? memoEl.value : "").trim() || (nextSource === "special" ? "特別費" : "日常支出");
+
+        var updatedItem = null;
+        state.expenses = (state.expenses || []).map(function (e) {
+          if (String(e.id) !== String(id)) return e;
+          updatedItem = Object.assign({}, e, {
+            date: nextDate,
+            source: nextSource,
+            memo: nextMemo,
+            amount: nextAmount
+          });
+          return updatedItem;
+        });
+
+        editingExpenseId = null;
+        saveLocal();
+        if (updatedItem) {
+          sendSheet({ action: "updateExpense", item: updatedItem });
+        }
+        renderAll();
+      }
+
       function renderHistory() {
         var list = document.getElementById("historyList");
         var expenses = state.expenses || [];
@@ -1656,6 +1775,32 @@
         list.innerHTML = expenses.slice(0, 30).map(function (item) {
           var isSpecial = item.source === "special";
           var cleanDate = normalizeDateStr(item.date);
+          var safeId = esc(item.id);
+
+          if (String(editingExpenseId) === String(item.id)) {
+            return (
+              '<div class="history-item">' +
+                '<div class="edit-box">' +
+                  '<div class="edit-row-grid">' +
+                    '<input type="date" class="edit-input" id="edit-date-' + safeId + '" value="' + esc(cleanDate) + '" />' +
+                    '<select class="edit-input" id="edit-source-' + safeId + '">' +
+                      '<option value="daily"' + (!isSpecial ? ' selected' : '') + '>日常</option>' +
+                      '<option value="special"' + (isSpecial ? ' selected' : '') + '>特別費タンク</option>' +
+                    '</select>' +
+                  '</div>' +
+                  '<div class="edit-row-grid">' +
+                    '<input type="text" class="edit-input" id="edit-memo-' + safeId + '" placeholder="項目名・メモ" value="' + esc(item.memo) + '" />' +
+                    '<input type="number" inputmode="numeric" class="edit-input" id="edit-amount-' + safeId + '" min="1" value="' + esc(item.amount) + '" />' +
+                  '</div>' +
+                  '<div class="edit-actions">' +
+                    '<button type="button" class="edit-cancel-btn" data-cancel-edit="1">キャンセル</button>' +
+                    '<button type="button" class="edit-save-btn" data-save-id="' + safeId + '">保存</button>' +
+                  '</div>' +
+                '</div>' +
+              '</div>'
+            );
+          }
+
           return (
             '<div class="history-item">' +
               '<div class="history-main">' +
@@ -1667,16 +1812,34 @@
               '</div>' +
               '<div class="history-right">' +
                 '<span class="history-amount">' + yen(item.amount) + '</span>' +
-                '<button type="button" class="del-btn" data-del-id="' + esc(item.id) + '">削除</button>' +
+                '<button type="button" class="edit-btn" data-edit-id="' + safeId + '">編集</button>' +
+                '<button type="button" class="del-btn" data-del-id="' + safeId + '">削除</button>' +
               '</div>' +
             '</div>'
           );
         }).join("");
 
+        list.querySelectorAll("[data-edit-id]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            startEditExpense(btn.getAttribute("data-edit-id"));
+          });
+        });
+
+        list.querySelectorAll("[data-save-id]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            saveEditedExpense(btn.getAttribute("data-save-id"));
+          });
+        });
+
+        list.querySelectorAll("[data-cancel-edit]").forEach(function (btn) {
+          btn.addEventListener("click", cancelEditExpense);
+        });
+
         list.querySelectorAll("[data-del-id]").forEach(function (btn) {
           btn.addEventListener("click", function () {
             var id = btn.getAttribute("data-del-id");
-            state.expenses = (state.expenses || []).filter(function (e) { return e.id !== id; });
+            state.expenses = (state.expenses || []).filter(function (e) { return String(e.id) !== String(id); });
+            if (String(editingExpenseId) === String(id)) editingExpenseId = null;
             saveLocal();
             sendSheet({ action: "deleteExpense", id: id });
             renderAll();
@@ -1691,7 +1854,6 @@
           return { key: clean, label: clean };
         }
         if (gran === "week") {
-          // 月曜始まりの週を計算
           var dayOfWeek = (dt.getDay() + 6) % 7;
           var mon = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() - dayOfWeek);
           var sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
@@ -1855,7 +2017,6 @@
         updateSettingDisplays();
       }
 
-      // 設定変更時はローカルと画面だけ更新し、スプレッドシート同期は「変更を保存」ボタン押下時のみ行う
       function onSettingInput() {
         document.querySelectorAll("[data-fixed]").forEach(function (inp) {
           var key = inp.getAttribute("data-fixed");
@@ -1974,11 +2135,11 @@
     })();
   </script>
   <script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    });
-  }
-</script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>

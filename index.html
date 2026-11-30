@@ -87,6 +87,31 @@
       border-radius: 999px;
     }
 
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sync-pill {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--mint-soft);
+      color: #0F766E;
+    }
+
+    .sync-pill.syncing {
+      background: var(--yellow-soft);
+      color: #854D0E;
+    }
+
+    .sync-pill.error {
+      background: var(--coral-soft);
+      color: #BE123C;
+    }
+
     .date-badge {
       font-size: 13px;
       font-weight: 700;
@@ -791,7 +816,10 @@
   <div class="app-container">
     <header class="app-header">
       <h1 class="app-title">家計簿 <span class="title-pill">POP</span></h1>
-      <div class="date-badge" id="todayDisplay">2026-11-30（月）</div>
+      <div class="header-right">
+        <span class="sync-pill" id="syncStatusPill">シート同期済</span>
+        <div class="date-badge" id="todayDisplay">2026-11-30（月）</div>
+      </div>
     </header>
 
     <nav class="main-tabs">
@@ -977,7 +1005,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "kakeibo_pop_app_v2";
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwzpxlXh7rpQJE-ihgxjh0FJA4P_GMLgJO_UgnJHYHD6b7T1SeZegyhVEtGVPj7cbk9jQ/exec";
+    const STORAGE_KEY = "kakeibo_pop_app_gsheet_v1";
     const TODAY_STR = "2026-11-30";
 
     function cloneData(obj) {
@@ -1005,18 +1034,22 @@
       },
       periodType: "today",
       periodOffset: 0,
-      expenses: [
-        { id: "e1", date: "2026-11-30", amount: 850, memo: "ランチ", source: "daily" },
-        { id: "e2", date: "2026-11-29", amount: 650, memo: "カフェ", source: "daily" },
-        { id: "e3", date: "2026-11-27", amount: 12000, memo: "旅行予約", source: "special" }
-      ]
+      expenses: []
     };
 
-    let state = loadState();
+    let state = loadLocalState();
     let entryRows = [{ amount: "", memo: "", source: "daily" }];
     let popupTimer = null;
+    let stateSyncTimer = null;
 
-    function loadState() {
+    function setSyncPill(mode, text) {
+      const pill = document.getElementById("syncStatusPill");
+      if (!pill) return;
+      pill.className = "sync-pill" + (mode ? " " + mode : "");
+      pill.textContent = text;
+    }
+
+    function loadLocalState() {
       try {
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (!raw) return cloneData(DEFAULT_STATE);
@@ -1024,17 +1057,87 @@
         return Object.assign(cloneData(DEFAULT_STATE), parsed, {
           fixed: Object.assign(cloneData(DEFAULT_STATE.fixed), parsed.fixed || {}),
           cards: Object.assign(cloneData(DEFAULT_STATE.cards), parsed.cards || {}),
-          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : cloneData(DEFAULT_STATE.expenses)
+          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : []
         });
       } catch (e) {
         return cloneData(DEFAULT_STATE);
       }
     }
 
-    function saveState() {
+    function saveLocalState() {
       try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {}
+    }
+
+    function extractConfigOnly() {
+      return {
+        income: state.income,
+        fixed: cloneData(state.fixed),
+        dailyBudget: state.dailyBudget,
+        specialMonthly: state.specialMonthly,
+        specialBase: state.specialBase,
+        ringBase: state.ringBase,
+        cards: cloneData(state.cards),
+        periodType: state.periodType,
+        periodOffset: state.periodOffset
+      };
+    }
+
+    async function postToSheet(payload) {
+      if (!GAS_API_URL) return;
+      setSyncPill("syncing", "同期中...");
+      try {
+        await fetch(GAS_API_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        setSyncPill("", "シート同期済");
+      } catch (e) {
+        setSyncPill("error", "オフライン保存");
+      }
+    }
+
+    function scheduleStateSync() {
+      saveLocalState();
+      if (stateSyncTimer) clearTimeout(stateSyncTimer);
+      stateSyncTimer = setTimeout(() => {
+        postToSheet({
+          action: "updateState",
+          state: extractConfigOnly()
+        });
+      }, 400);
+    }
+
+    async function fetchFromSheet() {
+      if (!GAS_API_URL) return;
+      setSyncPill("syncing", "読込中...");
+      try {
+        const res = await fetch(GAS_API_URL + "?t=" + Date.now(), { cache: "no-store" });
+        const data = await res.json();
+        if (data && data.ok) {
+          if (data.state && typeof data.state === "object") {
+            state = Object.assign(cloneData(DEFAULT_STATE), data.state, {
+              fixed: Object.assign(cloneData(DEFAULT_STATE.fixed), data.state.fixed || {}),
+              cards: Object.assign(cloneData(DEFAULT_STATE.cards), data.state.cards || {}),
+              expenses: Array.isArray(data.expenses) ? data.expenses : state.expenses
+            });
+          } else if (Array.isArray(data.expenses)) {
+            state.expenses = data.expenses;
+          }
+          saveLocalState();
+          renderAll();
+          syncCardInputs();
+          syncSettingInputs();
+          setSyncPill("", "シート同期済");
+        } else {
+          setSyncPill("error", "読込確認要");
+        }
+      } catch (e) {
+        setSyncPill("error", "オフライン表示");
+      }
     }
 
     function yen(num) {
@@ -1052,472 +1155,4 @@
     }
 
     function getMonthlyDailyBudget() {
-      return (Number(state.dailyBudget) || 0) * 30;
-    }
-
-    function getMonthlyRingSavings() {
-      const fixedTotal = getFixedTotal();
-      const dailyTotal = getMonthlyDailyBudget();
-      const specialAdd = Number(state.specialMonthly) || 0;
-      const inc = Number(state.income) || 0;
-      return Math.max(0, inc - fixedTotal - dailyTotal - specialAdd);
-    }
-
-    function switchMainTab(tabName) {
-      document.querySelectorAll(".main-tab-btn").forEach((btn) => {
-        btn.classList.toggle("active", btn.getAttribute("data-tab") === tabName);
-      });
-      document.getElementById("tab-dashboard").style.display = tabName === "dashboard" ? "block" : "none";
-      document.getElementById("tab-cardcheck").style.display = tabName === "cardcheck" ? "block" : "none";
-      document.getElementById("tab-settings").style.display = tabName === "settings" ? "block" : "none";
-      if (tabName === "cardcheck") syncCardInputs();
-      if (tabName === "settings") syncSettingInputs();
-    }
-
-    function setPeriod(type) {
-      state.periodType = type;
-      state.periodOffset = 0;
-      saveState();
-      renderPeriodReport();
-    }
-
-    function shiftPeriod(delta) {
-      if (state.periodType === "today") return;
-      const next = state.periodOffset + delta;
-      if (next > 0) return;
-      state.periodOffset = next;
-      saveState();
-      renderPeriodReport();
-    }
-
-    function parseDate(str) {
-      const parts = str.split("-").map(Number);
-      return new Date(parts[0], parts[1] - 1, parts[2]);
-    }
-
-    function formatDate(dt) {
-      const y = dt.getFullYear();
-      const m = String(dt.getMonth() + 1).padStart(2, "0");
-      const d = String(dt.getDate()).padStart(2, "0");
-      return y + "-" + m + "-" + d;
-    }
-
-    function getPeriodWindow() {
-      const base = parseDate(TODAY_STR);
-      if (state.periodType === "today") {
-        return {
-          start: TODAY_STR,
-          end: TODAY_STR,
-          label: TODAY_STR + "（日常予算 " + yen(state.dailyBudget) + "）",
-          budget: Number(state.dailyBudget) || 0
-        };
-      }
-      if (state.periodType === "week") {
-        const endDt = new Date(base.getFullYear(), base.getMonth(), base.getDate() + state.periodOffset * 7);
-        const startDt = new Date(endDt.getFullYear(), endDt.getMonth(), endDt.getDate() - 6);
-        const sStr = formatDate(startDt);
-        const eStr = formatDate(endDt);
-        const label = state.periodOffset === 0
-          ? "直近7日間（" + sStr + " 〜 " + eStr + "）"
-          : Math.abs(state.periodOffset) + "週間前（" + sStr + " 〜 " + eStr + "）";
-        return {
-          start: sStr,
-          end: eStr,
-          label: label,
-          budget: (Number(state.dailyBudget) || 0) * 7
-        };
-      }
-      const targetMonth = new Date(base.getFullYear(), base.getMonth() + state.periodOffset, 1);
-      const y = targetMonth.getFullYear();
-      const m = targetMonth.getMonth();
-      const startDt = new Date(y, m, 1);
-      const endDt = new Date(y, m + 1, 0);
-      return {
-        start: formatDate(startDt),
-        end: formatDate(endDt),
-        label: y + "年" + (m + 1) + "月（日常枠30日換算）",
-        budget: (Number(state.dailyBudget) || 0) * 30
-      };
-    }
-
-    function renderFlowBar() {
-      const inc = Math.max(1, Number(state.income) || 300000);
-      const fixedTotal = getFixedTotal();
-      const dailyTotal = getMonthlyDailyBudget();
-      const specialAdd = Number(state.specialMonthly) || 0;
-      const ringAdd = getMonthlyRingSavings();
-
-      document.getElementById("flowIncomeText").textContent = yen(inc);
-
-      const items = [
-        { label: "固定費", val: fixedTotal, color: "#38BDF8" },
-        { label: "日常枠(30日)", val: dailyTotal, color: "#14B8A6" },
-        { label: "特別費積立", val: specialAdd, color: "#FB923C" },
-        { label: "リング貯金", val: ringAdd, color: "#A855F7" }
-      ];
-
-      document.getElementById("flowBar").innerHTML = items.map((it) => {
-        const pct = Math.max(0, Math.min(100, (it.val / inc) * 100));
-        return '<div class="flow-seg" style="width:' + pct + '%;background:' + it.color + ';"></div>';
-      }).join("");
-
-      document.getElementById("flowLegend").innerHTML = items.map((it) =>
-        '<div class="legend-item">' +
-          '<span class="legend-left"><span class="dot" style="background:' + it.color + ';"></span>' + it.label + '</span>' +
-          '<span class="legend-val">' + yen(it.val) + '</span>' +
-        '</div>'
-      ).join("");
-    }
-
-    function renderStocks() {
-      const specialSpent = state.expenses
-        .filter((e) => e.source === "special")
-        .reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
-
-      const currentSpecial = (Number(state.specialBase) || 0) - specialSpent;
-      const currentRing = Number(state.ringBase) || 0;
-
-      document.getElementById("specialTankVal").textContent = yen(currentSpecial);
-      document.getElementById("specialTankSub").textContent = "毎月 +" + yen(state.specialMonthly) + " 積立";
-      document.getElementById("ringSavingsVal").textContent = yen(currentRing);
-      document.getElementById("ringSavingsSub").textContent = "毎月 +" + yen(getMonthlyRingSavings()) + " 積立";
-    }
-
-    function renderPeriodReport() {
-      document.querySelectorAll(".period-btn").forEach((b) => {
-        b.classList.toggle("active", b.getAttribute("data-period") === state.periodType);
-      });
-
-      const nav = document.getElementById("offsetNav");
-      if (state.periodType === "today") {
-        nav.style.display = "none";
-      } else {
-        nav.style.display = "flex";
-        document.getElementById("nextPeriodBtn").disabled = state.periodOffset >= 0;
-      }
-
-      const win = getPeriodWindow();
-      document.getElementById("periodRangeLabel").textContent = win.label;
-
-      const dailySpent = state.expenses
-        .filter((e) => e.source === "daily" && e.date >= win.start && e.date <= win.end)
-        .reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
-
-      const ratio = win.budget > 0 ? Math.min(100, (dailySpent / win.budget) * 100) : 0;
-      document.getElementById("periodGauge").style.width = ratio + "%";
-      document.getElementById("periodSpentText").textContent = "日常支出：" + yen(dailySpent);
-
-      const diff = win.budget - dailySpent;
-      const pill = document.getElementById("periodRemainPill");
-      if (diff >= 0) {
-        pill.textContent = "残り " + yen(diff);
-        pill.className = "remain-pill";
-      } else {
-        pill.textContent = yen(Math.abs(diff)) + " オーバー";
-        pill.className = "remain-pill over";
-      }
-    }
-
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/"/g, "&quot;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
-    }
-
-    function renderEntryRows() {
-      const container = document.getElementById("entryRowsContainer");
-      container.innerHTML = entryRows.map((row, idx) =>
-        '<div class="entry-row">' +
-          '<div class="entry-row-top">' +
-            '<span class="row-badge">支払い #' + (idx + 1) + '</span>' +
-            (entryRows.length > 1
-              ? '<button type="button" class="remove-row-btn" onclick="removeEntryRow(' + idx + ')">削除</button>'
-              : '') +
-          '</div>' +
-          '<div class="source-toggle">' +
-            '<button type="button" class="source-btn ' + (row.source === "daily" ? "active-daily" : "") + '" onclick="setRowSource(' + idx + ', \'daily\')">' +
-              '日常（' + yen(state.dailyBudget) + '枠）' +
-            '</button>' +
-            '<button type="button" class="source-btn ' + (row.source === "special" ? "active-special" : "") + '" onclick="setRowSource(' + idx + ', \'special\')">' +
-              '特別費タンク' +
-            '</button>' +
-          '</div>' +
-          '<div class="big-input-group">' +
-            '<label class="big-label">金額（円）</label>' +
-            '<input type="number" inputmode="numeric" class="amount-input" placeholder="例：850" value="' + escapeHtml(row.amount) + '" oninput="onRowInput(' + idx + ', \'amount\', this.value)" />' +
-          '</div>' +
-          '<div class="big-input-group" style="margin-bottom:0;">' +
-            '<label class="big-label">メモ</label>' +
-            '<input type="text" class="memo-input" placeholder="例：ランチ、カフェ、日用品" value="' + escapeHtml(row.memo) + '" oninput="onRowInput(' + idx + ', \'memo\', this.value)" />' +
-          '</div>' +
-        '</div>'
-      ).join("");
-
-      updateSubmitLabel();
-    }
-
-    function updateSubmitLabel() {
-      const validCount = entryRows.filter((r) => Number(r.amount) > 0).length;
-      document.getElementById("submitExpensesBtn").textContent =
-        validCount > 1 ? validCount + "件をまとめて記録する" : "支出を記録する";
-    }
-
-    function addEntryRow() {
-      entryRows.push({ amount: "", memo: "", source: "daily" });
-      renderEntryRows();
-    }
-
-    function removeEntryRow(idx) {
-      if (entryRows.length <= 1) return;
-      entryRows.splice(idx, 1);
-      renderEntryRows();
-    }
-
-    function setRowSource(idx, src) {
-      entryRows[idx].source = src;
-      renderEntryRows();
-    }
-
-    function onRowInput(idx, field, val) {
-      entryRows[idx][field] = val;
-      updateSubmitLabel();
-    }
-
-    function submitExpenses() {
-      const validRows = entryRows.filter((r) => Number(r.amount) > 0);
-      if (validRows.length === 0) {
-        showPraisePopup({
-          img: "chara-happy.jpg",
-          animClass: "anim-bounce",
-          badge: "ちょっと確認",
-          msg: "金額を入力してから押してくださいね！",
-          sub: "1円以上の金額を入れると記録できます"
-        });
-        return;
-      }
-
-      const addedItems = validRows.map((r, i) => ({
-        id: "exp_" + Date.now() + "_" + i + "_" + Math.random().toString(36).slice(2, 6),
-        date: TODAY_STR,
-        amount: Number(r.amount),
-        memo: (r.memo || "").trim() || (r.source === "special" ? "特別費" : "日常支出"),
-        source: r.source
-      }));
-
-      state.expenses = addedItems.concat(state.expenses);
-      saveState();
-
-      entryRows = [{ amount: "", memo: "", source: "daily" }];
-      renderAll();
-
-      const todayDailyTotal = state.expenses
-        .filter((e) => e.date === TODAY_STR && e.source === "daily")
-        .reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
-
-      const hasSpecial = addedItems.some((x) => x.source === "special");
-      const totalAdded = addedItems.reduce((acc, x) => acc + x.amount, 0);
-      const isOverDaily = todayDailyTotal > (Number(state.dailyBudget) || 0);
-
-      let popupData;
-      if (isOverDaily && !hasSpecial) {
-        popupData = {
-          img: "chara-support.jpg",
-          animClass: "anim-support",
-          badge: "記録できたのが一番えらい！",
-          msg: "今日の枠を超えても、隠さず記録できたのが最高です！",
-          sub: "今日の日常支出：" + yen(todayDailyTotal) + "（リング貯金はしっかり守られています）"
-        };
-      } else if (hasSpecial || addedItems.length > 1) {
-        popupData = {
-          img: "chara-celebrate.jpg",
-          animClass: "anim-celebrate",
-          badge: addedItems.length > 1 ? addedItems.length + "件まとめ記録！" : "メリハリ完璧！",
-          msg: addedItems.length > 1
-            ? addedItems.length + "件まとめて記録完了！スゴすぎます！"
-            : "特別費タンクからの計画的な支出ですね！",
-          sub: "今回記録：" + yen(totalAdded) + "・リング貯金には影響なし！"
-        };
-      } else if (totalAdded <= (Number(state.dailyBudget) || 1500)) {
-        popupData = {
-          img: "chara-cheer.jpg",
-          animClass: "anim-cheer",
-          badge: "ナイスコントロール！",
-          msg: "1日の予算ペースもバッチリ！この調子です！",
-          sub: "記録：" + yen(totalAdded) + "（" + addedItems[0].memo + "）"
-        };
-      } else {
-        popupData = {
-          img: "chara-happy.jpg",
-          animClass: "anim-bounce",
-          badge: "記録ナイス！",
-          msg: "しっかり見える化できて偉いです！今日もお疲れさま！",
-          sub: "記録：" + yen(totalAdded) + "（" + addedItems[0].memo + "）"
-        };
-      }
-
-      showPraisePopup(popupData);
-    }
-
-    function showPraisePopup(data) {
-      const backdrop = document.getElementById("praisePopup");
-      const imgEl = document.getElementById("charaImg");
-      const fallbackEl = document.getElementById("charaFallback");
-
-      fallbackEl.style.display = "none";
-      imgEl.style.display = "block";
-      imgEl.src = data.img;
-      imgEl.className = "chara-img " + data.animClass;
-
-      document.getElementById("popupBadge").textContent = data.badge;
-      document.getElementById("popupMsg").textContent = data.msg;
-      document.getElementById("popupSub").textContent = data.sub;
-
-      backdrop.classList.add("show");
-
-      if (popupTimer) clearTimeout(popupTimer);
-      popupTimer = setTimeout(() => {
-        closePraisePopup();
-      }, 3500);
-    }
-
-    function closePraisePopup() {
-      document.getElementById("praisePopup").classList.remove("show");
-      if (popupTimer) {
-        clearTimeout(popupTimer);
-        popupTimer = null;
-      }
-    }
-
-    function deleteExpense(id) {
-      state.expenses = state.expenses.filter((e) => e.id !== id);
-      saveState();
-      renderAll();
-    }
-
-    function renderHistory() {
-      const list = document.getElementById("historyList");
-      document.getElementById("historyCount").textContent = state.expenses.length + "件";
-
-      if (state.expenses.length === 0) {
-        list.innerHTML = '<p style="color:var(--ink-sub);font-size:15px;">まだ支出履歴はありません。</p>';
-        return;
-      }
-
-      list.innerHTML = state.expenses.slice(0, 30).map((item) => {
-        const isSpecial = item.source === "special";
-        return (
-          '<div class="history-item">' +
-            '<div class="history-main">' +
-              '<div class="history-top">' +
-                '<span class="tag-pill ' + (isSpecial ? "tag-special" : "tag-daily") + '">' +
-                  (isSpecial ? "特別費タンク" : "日常") +
-                '</span>' +
-                '<span class="history-date">' + escapeHtml(item.date) + '</span>' +
-              '</div>' +
-              '<div class="history-memo">' + escapeHtml(item.memo) + '</div>' +
-            '</div>' +
-            '<div class="history-right">' +
-              '<span class="history-amount">' + yen(item.amount) + '</span>' +
-              '<button type="button" class="del-btn" onclick="deleteExpense(\'' + escapeHtml(item.id) + '\')">削除</button>' +
-            '</div>' +
-          '</div>'
-        );
-      }).join("");
-    }
-
-    function syncCardInputs() {
-      document.getElementById("card1Input").value = state.cards.card1;
-      document.getElementById("card2Input").value = state.cards.card2;
-      document.getElementById("card3Input").value = state.cards.card3;
-      updateCardCheck();
-    }
-
-    function updateCardCheck() {
-      const c1 = Number(document.getElementById("card1Input").value) || 0;
-      const c2 = Number(document.getElementById("card2Input").value) || 0;
-      const c3 = Number(document.getElementById("card3Input").value) || 0;
-      state.cards = { card1: c1, card2: c2, card3: c3 };
-      saveState();
-
-      const cardsSum = c1 + c2 + c3;
-      const fixedSum = getFixedTotal();
-      const totalPayment = fixedSum + cardsSum;
-      const income = Number(state.income) || 300000;
-      const diff = income - totalPayment;
-
-      document.getElementById("checkIncomeLabel").textContent = yen(income);
-      document.getElementById("monthEndTotalText").textContent = yen(totalPayment);
-      document.getElementById("monthEndBreakdownText").textContent =
-        "固定費 " + yen(fixedSum) + " ＋ カード3枚 " + yen(cardsSum);
-
-      const box = document.getElementById("monthEndJudgeBox");
-      if (diff >= 0) {
-        box.className = "judge-box judge-ok";
-        box.textContent = "30万円枠に収まっています！残り余力：" + yen(diff);
-      } else {
-        box.className = "judge-box judge-ng";
-        box.textContent = "手取り月収を " + yen(Math.abs(diff)) + " 超過しています！支払い調整を確認しましょう。";
-      }
-    }
-
-    function syncSettingInputs() {
-      document.querySelectorAll("[data-fixed]").forEach((inp) => {
-        const key = inp.getAttribute("data-fixed");
-        inp.value = state.fixed[key] != null ? state.fixed[key] : 0;
-      });
-      document.getElementById("incomeInput").value = state.income;
-      document.getElementById("dailyBudgetInput").value = state.dailyBudget;
-      document.getElementById("specialMonthlyInput").value = state.specialMonthly;
-      document.getElementById("specialBaseInput").value = state.specialBase;
-      document.getElementById("ringBaseInput").value = state.ringBase;
-      updateSettingDisplays();
-    }
-
-    function onSettingChange() {
-      document.querySelectorAll("[data-fixed]").forEach((inp) => {
-        const key = inp.getAttribute("data-fixed");
-        state.fixed[key] = Number(inp.value) || 0;
-      });
-      state.income = Number(document.getElementById("incomeInput").value) || 0;
-      state.dailyBudget = Number(document.getElementById("dailyBudgetInput").value) || 0;
-      state.specialMonthly = Number(document.getElementById("specialMonthlyInput").value) || 0;
-      state.specialBase = Number(document.getElementById("specialBaseInput").value) || 0;
-      state.ringBase = Number(document.getElementById("ringBaseInput").value) || 0;
-
-      saveState();
-      updateSettingDisplays();
-      renderFlowBar();
-      renderStocks();
-      renderPeriodReport();
-      renderEntryRows();
-    }
-
-    function updateSettingDisplays() {
-      document.getElementById("fixedTotalDisplay").textContent = yen(getFixedTotal());
-      document.getElementById("autoRingMonthlyText").textContent = yen(getMonthlyRingSavings()) + " / 月";
-    }
-
-    function resetDefaults() {
-      state = cloneData(DEFAULT_STATE);
-      saveState();
-      syncSettingInputs();
-      syncCardInputs();
-      renderAll();
-    }
-
-    function renderAll() {
-      renderFlowBar();
-      renderStocks();
-      renderPeriodReport();
-      renderEntryRows();
-      renderHistory();
-      updateSettingDisplays();
-    }
-
-    document.addEventListener("DOMContentLoaded", renderAll);
-    renderAll();
-  </script>
-</body>
-</html>
+      return (Number

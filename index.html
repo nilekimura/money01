@@ -128,8 +128,8 @@
 
     .main-tabs {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
       margin-bottom: 14px;
     }
 
@@ -137,8 +137,8 @@
       background: var(--card-bg);
       border: 2px solid var(--border);
       border-radius: var(--radius-md);
-      padding: 11px 4px;
-      font-size: 13px;
+      padding: 10px 3px;
+      font-size: 12px;
       font-weight: 800;
       color: var(--ink-sub);
       cursor: pointer;
@@ -679,6 +679,19 @@
       cursor: pointer;
     }
 
+    .wish-link-btn {
+      display: inline-block;
+      text-decoration: none;
+      background: var(--purple-soft);
+      color: #6B21A8;
+      border: 1.5px solid #D8B4FE;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 6px 10px;
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+
     .edit-box {
       width: 100%;
       background: #FFFBEB;
@@ -1024,10 +1037,11 @@
     </header>
 
     <nav class="main-tabs" id="mainTabsNav">
-      <button type="button" class="main-tab-btn active" data-tab="dashboard">ダッシュボード</button>
-      <button type="button" class="main-tab-btn" data-tab="archive">過去ログ・集計</button>
-      <button type="button" class="main-tab-btn" data-tab="cardcheck">月次実績・確定</button>
-      <button type="button" class="main-tab-btn" data-tab="settings">全体フロー・設定</button>
+      <button type="button" class="main-tab-btn active" data-tab="dashboard">ホーム</button>
+      <button type="button" class="main-tab-btn" data-tab="archive">過去ログ</button>
+      <button type="button" class="main-tab-btn" data-tab="cardcheck">月次確定</button>
+      <button type="button" class="main-tab-btn" data-tab="wishlist">欲しい物</button>
+      <button type="button" class="main-tab-btn" data-tab="settings">全体設定</button>
     </nav>
 
     <section id="tab-dashboard">
@@ -1049,7 +1063,7 @@
         <div class="stock-card stock-ring">
           <div class="stock-label">リング貯金</div>
           <div class="stock-value" id="ringSavingsVal">¥180,000</div>
-          <div class="stock-sub" id="ringSavingsSub">毎月 +¥57,240 積立</div>
+          <div class="stock-sub" id="ringSavingsSub">基本設定 +¥57,240 / 月</div>
         </div>
       </div>
 
@@ -1161,6 +1175,30 @@
       </div>
     </section>
 
+    <section id="tab-wishlist" style="display:none;">
+      <div class="card">
+        <h2 class="card-heading"><span>欲しいモノリストを追加</span></h2>
+        <div class="big-input-group">
+          <label class="big-label">品名</label>
+          <input type="text" class="memo-input" id="wishNameInput" placeholder="例：スニーカー、本、ガジェット" />
+        </div>
+        <div class="big-input-group">
+          <label class="big-label">目安金額（円）</label>
+          <input type="number" inputmode="numeric" class="memo-input" id="wishPriceInput" placeholder="例：15000" min="0" />
+        </div>
+        <div class="big-input-group" style="margin-bottom:14px;">
+          <label class="big-label">リンクURL（https://...）</label>
+          <input type="url" class="memo-input" id="wishUrlInput" placeholder="https://example.com/item" />
+        </div>
+        <button type="button" class="save-settings-btn" id="addWishBtn" style="margin-top:0;">リストに追加する</button>
+      </div>
+
+      <div class="card">
+        <h2 class="card-heading"><span>欲しいモノ一覧</span><span id="wishCount" style="font-size:13px;color:var(--ink-sub);"></span></h2>
+        <div id="wishListContainer"></div>
+      </div>
+    </section>
+
     <section id="tab-settings" style="display:none;">
       <div class="card">
         <h2 class="card-heading"><span>固定費の内訳（基本設定・実数値入力）</span></h2>
@@ -1246,7 +1284,7 @@
   <script>
     (function () {
       var GAS_API_URL = "https://script.google.com/macros/s/AKfycbymPP3T-QT6JW-5pel90lPNIxsK_T_QUUuhkHiBuY4OkoANvrJ4J1jj8LX5cWIoqB9gFQ/exec";
-      var STORAGE_KEY = "kakeibo_pop_app_stable_v4";
+      var STORAGE_KEY = "kakeibo_pop_app_stable_v5";
       var TODAY_STR = "2026-11-30";
 
       var FIXED_KEYS = ["rent", "transport", "electricity", "gasWater", "telecom", "cardFixed"];
@@ -1274,6 +1312,7 @@
         specialBase: 65000,
         ringBase: 180000,
         monthlyClosings: {},
+        wishlist: [],
         periodType: "today",
         periodOffset: 0,
         expenses: [
@@ -1317,6 +1356,36 @@
         });
       }
 
+      function isSafeHttpUrl(raw) {
+        if (!raw) return "";
+        var trimmed = String(raw).trim();
+        if (!trimmed) return "";
+        if (!/^https?:\/\//i.test(trimmed)) {
+          trimmed = "https://" + trimmed;
+        }
+        try {
+          var u = new URL(trimmed);
+          if (u.protocol === "https:" || u.protocol === "http:") {
+            return u.href;
+          }
+          return "";
+        } catch (e) {
+          return "";
+        }
+      }
+
+      function normalizeWishlist(list) {
+        if (!Array.isArray(list)) return [];
+        return list.map(function (it, idx) {
+          return {
+            id: String(it.id || ("wish_" + idx)),
+            name: String(it.name || "欲しいモノ").trim() || "欲しいモノ",
+            price: Number(it.price) || 0,
+            url: isSafeHttpUrl(it.url)
+          };
+        });
+      }
+
       var state = loadLocal();
       var entryRows = [{ amount: "", memo: "", source: "daily" }];
       var archiveGranularity = "month";
@@ -1324,6 +1393,7 @@
       var draftActualFixed = cloneObj(state.fixed);
       var hasUnsavedSettings = false;
       var editingExpenseId = null;
+      var editingWishId = null;
       var popupTimer = null;
 
       function loadLocal() {
@@ -1335,6 +1405,7 @@
           return Object.assign(cloneObj(DEFAULT_STATE), p, {
             fixed: Object.assign(cloneObj(DEFAULT_STATE.fixed), p.fixed || {}),
             monthlyClosings: (p.monthlyClosings && typeof p.monthlyClosings === "object") ? p.monthlyClosings : {},
+            wishlist: normalizeWishlist(p.wishlist),
             expenses: Array.isArray(p.expenses) ? normalizeExpenses(p.expenses) : cloneObj(DEFAULT_STATE.expenses)
           });
         } catch (err) {
@@ -1387,6 +1458,7 @@
             specialBase: state.specialBase,
             ringBase: state.ringBase,
             monthlyClosings: cloneObj(state.monthlyClosings || {}),
+            wishlist: normalizeWishlist(state.wishlist || []),
             periodType: state.periodType,
             periodOffset: state.periodOffset
           }
@@ -1411,6 +1483,9 @@
                   monthlyClosings: (res.state.monthlyClosings && typeof res.state.monthlyClosings === "object")
                     ? res.state.monthlyClosings
                     : (state.monthlyClosings || {}),
+                  wishlist: Array.isArray(res.state.wishlist)
+                    ? normalizeWishlist(res.state.wishlist)
+                    : (state.wishlist || []),
                   expenses: Array.isArray(res.expenses) && res.expenses.length > 0
                     ? normalizeExpenses(res.expenses)
                     : state.expenses
@@ -1475,10 +1550,12 @@
         document.getElementById("tab-dashboard").style.display = tabName === "dashboard" ? "block" : "none";
         document.getElementById("tab-archive").style.display = tabName === "archive" ? "block" : "none";
         document.getElementById("tab-cardcheck").style.display = tabName === "cardcheck" ? "block" : "none";
+        document.getElementById("tab-wishlist").style.display = tabName === "wishlist" ? "block" : "none";
         document.getElementById("tab-settings").style.display = tabName === "settings" ? "block" : "none";
 
         if (tabName === "archive") renderArchive();
         if (tabName === "cardcheck") renderMonthClosing();
+        if (tabName === "wishlist") renderWishlist();
         if (tabName === "settings") syncSettingInputs();
       }
 
@@ -2167,6 +2244,161 @@
         }).join("");
       }
 
+      function addWishItem() {
+        var nameEl = document.getElementById("wishNameInput");
+        var priceEl = document.getElementById("wishPriceInput");
+        var urlEl = document.getElementById("wishUrlInput");
+
+        var name = (nameEl.value || "").trim();
+        var price = Math.max(0, Number(priceEl.value) || 0);
+        var safeUrl = isSafeHttpUrl(urlEl.value);
+
+        if (!name && !safeUrl) {
+          showPraisePopup({
+            img: "chara-happy.jpg",
+            animClass: "anim-bounce",
+            badge: "ちょっと確認",
+            msg: "品名かリンクURLを入力してくださいね！",
+            sub: "リンク先は https:// または http:// で始まります"
+          });
+          return;
+        }
+
+        var newItem = {
+          id: "wish_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          name: name || "リンクアイテム",
+          price: price,
+          url: safeUrl
+        };
+
+        state.wishlist = [newItem].concat(state.wishlist || []);
+        nameEl.value = "";
+        priceEl.value = "";
+        urlEl.value = "";
+        saveLocal();
+        syncStateToSheetNow();
+        renderWishlist();
+      }
+
+      function startWishEdit(id) {
+        editingWishId = id;
+        renderWishlist();
+      }
+
+      function cancelWishEdit() {
+        editingWishId = null;
+        renderWishlist();
+      }
+
+      function saveWishEdit(id) {
+        var nameEl = document.getElementById("w-edit-name-" + id);
+        var priceEl = document.getElementById("w-edit-price-" + id);
+        var urlEl = document.getElementById("w-edit-url-" + id);
+
+        var name = (nameEl ? nameEl.value : "").trim() || "リンクアイテム";
+        var price = Math.max(0, Number(priceEl ? priceEl.value : 0) || 0);
+        var safeUrl = isSafeHttpUrl(urlEl ? urlEl.value : "");
+
+        state.wishlist = (state.wishlist || []).map(function (it) {
+          if (String(it.id) !== String(id)) return it;
+          return {
+            id: it.id,
+            name: name,
+            price: price,
+            url: safeUrl
+          };
+        });
+
+        editingWishId = null;
+        saveLocal();
+        syncStateToSheetNow();
+        renderWishlist();
+      }
+
+      function deleteWishItem(id) {
+        state.wishlist = (state.wishlist || []).filter(function (it) {
+          return String(it.id) !== String(id);
+        });
+        if (String(editingWishId) === String(id)) editingWishId = null;
+        saveLocal();
+        syncStateToSheetNow();
+        renderWishlist();
+      }
+
+      function renderWishlist() {
+        var container = document.getElementById("wishListContainer");
+        var list = state.wishlist || [];
+        document.getElementById("wishCount").textContent = list.length + "件";
+
+        if (list.length === 0) {
+          container.innerHTML = '<p style="color:var(--ink-sub);font-size:15px;">まだ欲しいモノはありません。</p>';
+          return;
+        }
+
+        container.innerHTML = list.map(function (it) {
+          var safeId = esc(it.id);
+          if (String(editingWishId) === String(it.id)) {
+            return (
+              '<div class="history-item">' +
+                '<div class="edit-box">' +
+                  '<div class="edit-row-grid">' +
+                    '<input type="text" class="edit-input" id="w-edit-name-' + safeId + '" value="' + esc(it.name) + '" placeholder="品名" />' +
+                    '<input type="number" inputmode="numeric" class="edit-input" id="w-edit-price-' + safeId + '" min="0" value="' + esc(it.price) + '" />' +
+                  '</div>' +
+                  '<div style="margin-bottom:8px;">' +
+                    '<input type="url" class="edit-input" id="w-edit-url-' + safeId + '" value="' + esc(it.url) + '" placeholder="https://..." />' +
+                  '</div>' +
+                  '<div class="edit-actions">' +
+                    '<button type="button" class="edit-cancel-btn" data-w-cancel="1">キャンセル</button>' +
+                    '<button type="button" class="edit-save-btn" data-w-save="' + safeId + '">保存</button>' +
+                  '</div>' +
+                '</div>' +
+              '</div>'
+            );
+          }
+
+          var linkHtml = it.url
+            ? '<a class="wish-link-btn" href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">開く</a>'
+            : '';
+
+          return (
+            '<div class="history-item">' +
+              '<div class="history-main">' +
+                '<div class="history-memo">' + esc(it.name) + '</div>' +
+                '<div class="history-date">目安：' + yen(it.price) + (it.url ? ' ・ リンクあり' : '') + '</div>' +
+              '</div>' +
+              '<div class="history-right">' +
+                linkHtml +
+                '<button type="button" class="edit-btn" data-w-edit="' + safeId + '">編集</button>' +
+                '<button type="button" class="del-btn" data-w-del="' + safeId + '">削除</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join("");
+
+        container.querySelectorAll("[data-w-edit]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            startWishEdit(btn.getAttribute("data-w-edit"));
+          });
+        });
+
+        container.querySelectorAll("[data-w-save]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            saveWishEdit(btn.getAttribute("data-w-save"));
+          });
+        });
+
+        container.querySelectorAll("[data-w-cancel]").forEach(function (btn) {
+          btn.addEventListener("click", cancelWishEdit);
+        });
+
+        container.querySelectorAll("[data-w-del]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            deleteWishItem(btn.getAttribute("data-w-del"));
+          });
+        });
+      }
+
       function syncSettingInputs() {
         document.querySelectorAll("[data-fixed]").forEach(function (inp) {
           var key = inp.getAttribute("data-fixed");
@@ -2221,6 +2453,9 @@
         }
         if (document.getElementById("tab-cardcheck").style.display !== "none") {
           renderMonthClosing();
+        }
+        if (document.getElementById("tab-wishlist").style.display !== "none") {
+          renderWishlist();
         }
       }
 
@@ -2279,6 +2514,8 @@
 
         document.getElementById("confirmClosingBtn").addEventListener("click", confirmMonthClosing);
 
+        document.getElementById("addWishBtn").addEventListener("click", addWishItem);
+
         document.querySelectorAll("[data-fixed]").forEach(function (inp) {
           inp.addEventListener("input", onSettingInput);
         });
@@ -2300,9 +2537,11 @@
         document.getElementById("resetDefaultsBtn").addEventListener("click", function () {
           var keepExpenses = state.expenses;
           var keepClosings = state.monthlyClosings;
+          var keepWishlist = state.wishlist;
           state = cloneObj(DEFAULT_STATE);
           state.expenses = keepExpenses;
           state.monthlyClosings = keepClosings;
+          state.wishlist = keepWishlist;
           draftActualFixed = cloneObj(state.fixed);
           syncSettingInputs();
           renderAll();

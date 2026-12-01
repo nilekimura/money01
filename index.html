@@ -1249,7 +1249,7 @@
             <input type="number" class="small-num-input" id="specialMonthlyInput" />
           </div>
           <div class="field-row">
-            <span class="field-label">特別費タンク 基準残高</span>
+            <span class="field-label">特別費タンク 基準残高（調整可）</span>
             <input type="number" class="small-num-input" id="specialBaseInput" />
           </div>
           <div class="field-row">
@@ -1284,7 +1284,7 @@
   <script>
     (function () {
       var GAS_API_URL = "https://script.google.com/macros/s/AKfycbymPP3T-QT6JW-5pel90lPNIxsK_T_QUUuhkHiBuY4OkoANvrJ4J1jj8LX5cWIoqB9gFQ/exec";
-      var STORAGE_KEY = "kakeibo_pop_app_stable_v6";
+      var STORAGE_KEY = "kakeibo_pop_app_stable_v7";
       var WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
       var FIXED_KEYS = ["rent", "transport", "electricity", "gasWater", "telecom", "cardFixed"];
@@ -1518,6 +1518,10 @@
               var res = JSON.parse(txt);
               if (!res || !res.ok) {
                 setSyncStatus("error", "ローカル保存");
+                return;
+              }
+              if (hasUnsavedSettings) {
+                setSyncStatus("dirty", "未保存の変更あり");
                 return;
               }
               if (res.state && typeof res.state === "object") {
@@ -2607,7 +2611,7 @@
             animClass: "anim-bounce",
             badge: "設定を保存！",
             msg: "設定内容をスプレッドシートに同期しました！",
-            sub: "固定費合計：" + yen(getFixedTotal()) + " / 基本リング貯金：" + yen(getMonthlyRingSavings())
+            sub: "特別費タンク基準：" + yen(state.specialBase) + " / 基本リング貯金：" + yen(getMonthlyRingSavings())
           });
         });
 
@@ -2651,4 +2655,3 @@
   </script>
 </body>
 </html>
-

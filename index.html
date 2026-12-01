@@ -1032,7 +1032,7 @@
       <h1 class="app-title">家計簿 <span class="title-pill">POP</span></h1>
       <div class="header-right">
         <span class="sync-pill" id="syncStatusPill">ローカル保存</span>
-        <div class="date-badge" id="todayDisplay">2026-11-30（月）</div>
+        <div class="date-badge" id="todayDisplay"></div>
       </div>
     </header>
 
@@ -1079,7 +1079,7 @@
             <button type="button" class="nav-btn" id="nextPeriodBtn">次へ →</button>
           </div>
         </div>
-        <div class="period-range-label" id="periodRangeLabel">2026-11-30（日常予算 ¥1,500）</div>
+        <div class="period-range-label" id="periodRangeLabel"></div>
         <div class="gauge-track">
           <div class="gauge-fill" id="periodGauge" style="width: 0%;"></div>
         </div>
@@ -1284,8 +1284,8 @@
   <script>
     (function () {
       var GAS_API_URL = "https://script.google.com/macros/s/AKfycbymPP3T-QT6JW-5pel90lPNIxsK_T_QUUuhkHiBuY4OkoANvrJ4J1jj8LX5cWIoqB9gFQ/exec";
-      var STORAGE_KEY = "kakeibo_pop_app_stable_v5";
-      var TODAY_STR = "2026-11-30";
+      var STORAGE_KEY = "kakeibo_pop_app_stable_v6";
+      var WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
       var FIXED_KEYS = ["rent", "transport", "electricity", "gasWater", "telecom", "cardFixed"];
       var FIXED_LABELS = {
@@ -1296,6 +1296,23 @@
         telecom: "通信・サブスク",
         cardFixed: "カード固定費分"
       };
+
+      function getNowDate() {
+        return new Date();
+      }
+
+      function getTodayStr() {
+        return formatDate(getNowDate());
+      }
+
+      function getCurrentYm() {
+        return getTodayStr().slice(0, 7);
+      }
+
+      function formatTodayBadge(dt) {
+        var d = dt || getNowDate();
+        return formatDate(d) + "（" + WEEKDAYS[d.getDay()] + "）";
+      }
 
       var DEFAULT_STATE = {
         income: 300000,
@@ -1311,6 +1328,9 @@
         specialMonthly: 40000,
         specialBase: 65000,
         ringBase: 180000,
+        appliedSpecialMonths: {
+          "2026-11": true
+        },
         monthlyClosings: {},
         wishlist: [],
         periodType: "today",
@@ -1327,7 +1347,8 @@
       }
 
       function normalizeDateStr(val) {
-        if (!val) return TODAY_STR;
+        var fallback = getTodayStr();
+        if (!val) return fallback;
         if (val instanceof Date && !isNaN(val.getTime())) {
           return formatDate(val);
         }
@@ -1340,7 +1361,7 @@
         if (!isNaN(parsed.getTime())) {
           return formatDate(parsed);
         }
-        return s.slice(0, 10) || TODAY_STR;
+        return s.slice(0, 10) || fallback;
       }
 
       function normalizeExpenses(list) {
@@ -1386,10 +1407,28 @@
         });
       }
 
+      function syncSpecialTankByMonth(targetState) {
+        if (!targetState) return false;
+        if (!targetState.appliedSpecialMonths || typeof targetState.appliedSpecialMonths !== "object") {
+          targetState.appliedSpecialMonths = { "2026-11": true };
+        }
+        var curYm = getCurrentYm();
+        var monthlyAdd = Number(targetState.specialMonthly) || 0;
+        var changed = false;
+
+        if (!targetState.appliedSpecialMonths[curYm]) {
+          targetState.specialBase = (Number(targetState.specialBase) || 0) + monthlyAdd;
+          targetState.appliedSpecialMonths[curYm] = true;
+          changed = true;
+        }
+        return changed;
+      }
+
       var state = loadLocal();
+      var initialMonthAutoAdded = syncSpecialTankByMonth(state);
       var entryRows = [{ amount: "", memo: "", source: "daily" }];
       var archiveGranularity = "month";
-      var selectedClosingMonth = TODAY_STR.slice(0, 7);
+      var selectedClosingMonth = getCurrentYm();
       var draftActualFixed = cloneObj(state.fixed);
       var hasUnsavedSettings = false;
       var editingExpenseId = null;
@@ -1404,6 +1443,9 @@
           if (!p || typeof p !== "object") return cloneObj(DEFAULT_STATE);
           return Object.assign(cloneObj(DEFAULT_STATE), p, {
             fixed: Object.assign(cloneObj(DEFAULT_STATE.fixed), p.fixed || {}),
+            appliedSpecialMonths: (p.appliedSpecialMonths && typeof p.appliedSpecialMonths === "object")
+              ? p.appliedSpecialMonths
+              : { "2026-11": true },
             monthlyClosings: (p.monthlyClosings && typeof p.monthlyClosings === "object") ? p.monthlyClosings : {},
             wishlist: normalizeWishlist(p.wishlist),
             expenses: Array.isArray(p.expenses) ? normalizeExpenses(p.expenses) : cloneObj(DEFAULT_STATE.expenses)
@@ -1457,6 +1499,7 @@
             specialMonthly: state.specialMonthly,
             specialBase: state.specialBase,
             ringBase: state.ringBase,
+            appliedSpecialMonths: cloneObj(state.appliedSpecialMonths || {}),
             monthlyClosings: cloneObj(state.monthlyClosings || {}),
             wishlist: normalizeWishlist(state.wishlist || []),
             periodType: state.periodType,
@@ -1480,6 +1523,9 @@
               if (res.state && typeof res.state === "object") {
                 state = Object.assign(cloneObj(DEFAULT_STATE), res.state, {
                   fixed: Object.assign(cloneObj(DEFAULT_STATE.fixed), res.state.fixed || {}),
+                  appliedSpecialMonths: (res.state.appliedSpecialMonths && typeof res.state.appliedSpecialMonths === "object")
+                    ? res.state.appliedSpecialMonths
+                    : (state.appliedSpecialMonths || { "2026-11": true }),
                   monthlyClosings: (res.state.monthlyClosings && typeof res.state.monthlyClosings === "object")
                     ? res.state.monthlyClosings
                     : (state.monthlyClosings || {}),
@@ -1493,12 +1539,18 @@
               } else if (Array.isArray(res.expenses) && res.expenses.length > 0) {
                 state.expenses = normalizeExpenses(res.expenses);
               }
+
+              var pulledAutoAdded = syncSpecialTankByMonth(state);
               draftActualFixed = cloneObj(state.fixed);
               hasUnsavedSettings = false;
               saveLocal();
               renderAll();
               syncSettingInputs();
-              setSyncStatus("", "シート同期済");
+              if (pulledAutoAdded) {
+                syncStateToSheetNow();
+              } else {
+                setSyncStatus("", "シート同期済");
+              }
             })
             .catch(function () {
               setSyncStatus("error", "ローカル保存");
@@ -1578,7 +1630,7 @@
       function parseDate(str) {
         var norm = normalizeDateStr(str);
         var p = norm.split("-").map(Number);
-        return new Date(p[0] || 2026, (p[1] || 11) - 1, p[2] || 30);
+        return new Date(p[0], (p[1] || 1) - 1, p[2] || 1);
       }
 
       function formatDate(dt) {
@@ -1588,12 +1640,13 @@
       }
 
       function getPeriodWindow() {
-        var base = parseDate(TODAY_STR);
+        var todayStr = getTodayStr();
+        var base = parseDate(todayStr);
         if (state.periodType === "today") {
           return {
-            start: TODAY_STR,
-            end: TODAY_STR,
-            label: TODAY_STR + "（日常予算 " + yen(state.dailyBudget) + "）",
+            start: todayStr,
+            end: todayStr,
+            label: todayStr + "（日常予算 " + yen(state.dailyBudget) + "）",
             budget: Number(state.dailyBudget) || 0
           };
         }
@@ -1620,6 +1673,14 @@
           label: y + "年" + (m + 1) + "月（日常枠30日換算）",
           budget: (Number(state.dailyBudget) || 0) * 30
         };
+      }
+
+      function renderTodayBadge() {
+        var now = getNowDate();
+        var el = document.getElementById("todayDisplay");
+        if (el) {
+          el.textContent = formatTodayBadge(now);
+        }
       }
 
       function renderFlowBar() {
@@ -1651,7 +1712,7 @@
 
         var baseRingMonthly = Math.max(0, getMonthlyRingSavings());
         document.getElementById("specialTankVal").textContent = yen((Number(state.specialBase) || 0) - specialSpent);
-        document.getElementById("specialTankSub").textContent = "毎月 +" + yen(state.specialMonthly) + " 積立";
+        document.getElementById("specialTankSub").textContent = "毎月 +" + yen(state.specialMonthly) + " 積立（" + getCurrentYm() + "反映済）";
         document.getElementById("ringSavingsVal").textContent = yen(state.ringBase);
         document.getElementById("ringSavingsSub").textContent = "基本設定 +" + yen(baseRingMonthly) + " / 月";
       }
@@ -1797,10 +1858,11 @@
           return;
         }
 
+        var todayStr = getTodayStr();
         var addedItems = validRows.map(function (r, i) {
           return {
             id: "exp_" + Date.now() + "_" + i + "_" + Math.random().toString(36).slice(2, 6),
-            date: TODAY_STR,
+            date: todayStr,
             amount: Number(r.amount),
             memo: (r.memo || "").trim() || (r.source === "special" ? "特別費" : "日常支出"),
             source: r.source
@@ -1815,7 +1877,7 @@
         renderAll();
 
         var todayDailyTotal = (state.expenses || [])
-          .filter(function (e) { return normalizeDateStr(e.date) === TODAY_STR && e.source === "daily"; })
+          .filter(function (e) { return normalizeDateStr(e.date) === todayStr && e.source === "daily"; })
           .reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
 
         var hasSpecial = addedItems.some(function (x) { return x.source === "special"; });
@@ -1888,7 +1950,7 @@
         }
 
         var nextSource = sourceEl && sourceEl.value === "special" ? "special" : "daily";
-        var nextDate = normalizeDateStr(dateEl ? dateEl.value : TODAY_STR);
+        var nextDate = normalizeDateStr(dateEl ? dateEl.value : getTodayStr());
         var nextMemo = (memoEl ? memoEl.value : "").trim() || (nextSource === "special" ? "特別費" : "日常支出");
 
         var updatedItem = null;
@@ -2118,7 +2180,7 @@
       }
 
       function buildMonthOptions() {
-        var base = parseDate(TODAY_STR);
+        var base = parseDate(getTodayStr());
         var opts = [];
         for (var offset = -5; offset <= 1; offset++) {
           var dt = new Date(base.getFullYear(), base.getMonth() + offset, 1);
@@ -2141,6 +2203,9 @@
       function renderMonthClosing() {
         var selectEl = document.getElementById("closingMonthSelect");
         var options = buildMonthOptions();
+        if (!options.some(function (o) { return o.ym === selectedClosingMonth; })) {
+          selectedClosingMonth = getCurrentYm();
+        }
         selectEl.innerHTML = options.map(function (o) {
           var confirmedMark = (state.monthlyClosings && state.monthlyClosings[o.ym]) ? "（確定済）" : "";
           return '<option value="' + o.ym + '"' + (o.ym === selectedClosingMonth ? ' selected' : '') + '>' + o.label + confirmedMark + '</option>';
@@ -2183,7 +2248,7 @@
       }
 
       function confirmMonthClosing() {
-        var ym = selectedClosingMonth || TODAY_STR.slice(0, 7);
+        var ym = selectedClosingMonth || getCurrentYm();
         var actualFixedCopy = cloneObj(draftActualFixed);
         var newSavings = getMonthlyRingSavings(actualFixedCopy);
         var closings = state.monthlyClosings || {};
@@ -2442,6 +2507,7 @@
       }
 
       function renderAll() {
+        renderTodayBadge();
         renderFlowBar();
         renderStocks();
         renderPeriodReport();
@@ -2456,6 +2522,17 @@
         }
         if (document.getElementById("tab-wishlist").style.display !== "none") {
           renderWishlist();
+        }
+      }
+
+      function checkDateOrMonthChange() {
+        var changed = syncSpecialTankByMonth(state);
+        renderTodayBadge();
+        renderStocks();
+        renderPeriodReport();
+        if (changed) {
+          saveLocal();
+          syncStateToSheetNow();
         }
       }
 
@@ -2542,15 +2619,26 @@
           state.expenses = keepExpenses;
           state.monthlyClosings = keepClosings;
           state.wishlist = keepWishlist;
+          syncSpecialTankByMonth(state);
           draftActualFixed = cloneObj(state.fixed);
           syncSettingInputs();
           renderAll();
           syncStateToSheetNow();
         });
+
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden) {
+            checkDateOrMonthChange();
+          }
+        });
       }
 
       bindEvents();
+      saveLocal();
       renderAll();
+      if (initialMonthAutoAdded) {
+        syncStateToSheetNow();
+      }
       pullSheet();
     })();
   </script>
@@ -2563,3 +2651,4 @@
   </script>
 </body>
 </html>
+

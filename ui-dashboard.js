@@ -17,6 +17,94 @@
     }
   }
 
+  function buildTagSplitBoxHtml(tags, totalAmount, tagAmountsMap, attrPrefix, rowIdx) {
+    if (!Array.isArray(tags) || tags.length < 2) return "";
+    var map = (tagAmountsMap && typeof tagAmountsMap === "object") ? tagAmountsMap : {};
+    var res = S.resolveTagAllocations(totalAmount, tags, map);
+    var rowAttr = typeof rowIdx === "number" ? ' data-row-idx="' + rowIdx + '"' : "";
+
+    var noteText = "";
+    var noteCls = "tag-split-note";
+    if (!res.valid && res.reason === "over_total") {
+      noteText = "内訳合計（" + S.formatYen(res.explicitSum) + "）が支払額を超えています";
+      noteCls += " error";
+    } else if (!res.valid && res.reason === "mismatch_total") {
+      noteText = "内訳合計（" + S.formatYen(res.explicitSum) + "）が支払額と一致していません";
+      noteCls += " error";
+    } else if (res.unspecifiedCount === tags.length) {
+      noteText = "空欄：タグ数で自動均等按分";
+    } else if (res.unspecifiedCount > 0) {
+      noteText = "未入力タグに残額（" + S.formatYen(res.remainingForAuto) + "）を均等按分";
+    } else {
+      noteText = "全タグ金額指定済み（計 " + S.formatYen(res.explicitSum) + "）";
+    }
+
+    var rowsHtml = tags.map(function (t) {
+      var rawVal = map[t] !== undefined && map[t] !== null ? String(map[t]) : "";
+      var autoVal = res.allocations[t] !== undefined ? res.allocations[t] : 0;
+      var ph = rawVal === "" ? ("自動 " + autoVal) : "0";
+      return (
+        '<div class="tag-split-row">' +
+        '<span class="tag-split-name">' + S.escapeHtml(t) + '</span>' +
+        '<input type="number" inputmode="numeric" class="tag-split-input ' + attrPrefix + '-tag-amt"' +
+        rowAttr + ' data-tag="' + S.escapeHtml(t) + '" placeholder="' + S.escapeHtml(ph) + '" value="' + S.escapeHtml(rawVal) + '" />' +
+        '</div>'
+      );
+    }).join("");
+
+    return (
+      '<div class="tag-split-box"' + rowAttr + '>' +
+      '<div class="tag-split-header">' +
+      '<span>タグ別内訳（空欄は残額を均等按分）</span>' +
+      '<span class="' + noteCls + '">' + S.escapeHtml(noteText) + '</span>' +
+      '</div>' +
+      rowsHtml +
+      '</div>'
+    );
+  }
+
+  function refreshDraftSplitBox(rowIdx) {
+    var draft = entryDrafts[rowIdx];
+    if (!draft) return;
+    var rowEl = document.querySelector('.entry-row[data-row-idx="' + rowIdx + '"]');
+    if (!rowEl) return;
+    var box = rowEl.querySelector(".tag-split-box");
+    var html = buildTagSplitBoxHtml(draft.selectedTags, draft.amount, draft.tagAmounts, "draft", rowIdx);
+    if (!html) {
+      if (box) box.remove();
+      return;
+    }
+    if (box) {
+      var activeTag = document.activeElement && document.activeElement.getAttribute("data-tag");
+      box.outerHTML = html;
+      bindSplitInputsForDraft(rowEl, rowIdx);
+      if (activeTag) {
+        var targetInp = rowEl.querySelector('.draft-tag-amt[data-tag="' + CSS.escape(activeTag) + '"]');
+        if (targetInp) {
+          targetInp.focus();
+          var vLen = targetInp.value.length;
+          targetInp.setSelectionRange(vLen, vLen);
+        }
+      }
+    }
+  }
+
+  function bindSplitInputsForDraft(scopeEl, rowIdx) {
+    scopeEl.querySelectorAll(".draft-tag-amt").forEach(function (inp) {
+      inp.addEventListener("input", function () {
+        var tName = inp.getAttribute("data-tag");
+        if (!entryDrafts[rowIdx]) return;
+        if (!entryDrafts[rowIdx].tagAmounts) entryDrafts[rowIdx].tagAmounts = {};
+        if (inp.value === "") {
+          delete entryDrafts[rowIdx].tagAmounts[tName];
+        } else {
+          entryDrafts[rowIdx].tagAmounts[tName] = inp.value;
+        }
+        refreshDraftSplitBox(rowIdx);
+      });
+    });
+  }
+
   function getPeriodWindow() {
     var today = S.getTodayLocal();
     if (currentPeriod === "today") {
@@ -373,6 +461,7 @@
       var pm = S.normalizePaymentMethod(draft.paymentMethod);
       var availableTags = (S.state.tagsBySource && S.state.tagsBySource[source]) || [];
       var selectedTags = Array.isArray(draft.selectedTags) ? draft.selectedTags : [];
+      if (!draft.tagAmounts) draft.tagAmounts = {};
 
       var paymentChipsHtml = C.PAYMENT_METHODS.map(function (methodName) {
         var isSel = pm === methodName;
@@ -395,8 +484,10 @@
         );
       }).join("");
 
+      var splitBoxHtml = buildTagSplitBoxHtml(selectedTags, draft.amount, draft.tagAmounts, "draft", index);
+
       return (
-        '<div class="entry-row">' +
+        '<div class="entry-row" data-row-idx="' + index + '">' +
         '<div class="entry-row-top">' +
         '<span class="row-badge">支払い ' + (index + 1) + '</span>' +
         (entryDrafts.length > 1
@@ -421,8 +512,9 @@
         '<input type="text" class="memo-input draft-memo" data-row-idx="' + index + '" placeholder="例：ランチ、コーヒー、電車" value="' + S.escapeHtml(draft.memo) + '" />' +
         '</div>' +
         '<div>' +
-        '<label class="big-label">タグ</label>' +
+        '<label class="big-label">タグ（複数選択で内訳入力可）</label>' +
         '<div class="tag-selector-wrap">' + tagChipsHtml + '</div>' +
+        splitBoxHtml +
         '</div>' +
         '</div>'
       );
@@ -446,6 +538,7 @@
         entryDrafts[idx].source = nextSource;
         var pool = (S.state.tagsBySource && S.state.tagsBySource[nextSource]) || [];
         entryDrafts[idx].selectedTags = pool.length > 0 ? [pool[0]] : [];
+        entryDrafts[idx].tagAmounts = {};
         renderEntryRows();
       });
     });
@@ -463,7 +556,10 @@
     wrap.querySelectorAll(".draft-amount").forEach(function (inp) {
       inp.addEventListener("input", function () {
         var idx = Number(inp.getAttribute("data-row-idx"));
-        if (entryDrafts[idx]) entryDrafts[idx].amount = inp.value;
+        if (entryDrafts[idx]) {
+          entryDrafts[idx].amount = inp.value;
+          refreshDraftSplitBox(idx);
+        }
       });
     });
 
@@ -480,12 +576,22 @@
         var tagName = btn.getAttribute("data-tag");
         if (!entryDrafts[idx]) return;
         var arr = entryDrafts[idx].selectedTags || [];
+        if (!entryDrafts[idx].tagAmounts) entryDrafts[idx].tagAmounts = {};
         var pos = arr.indexOf(tagName);
-        if (pos === -1) arr.push(tagName);
-        else arr.splice(pos, 1);
+        if (pos === -1) {
+          arr.push(tagName);
+        } else {
+          arr.splice(pos, 1);
+          delete entryDrafts[idx].tagAmounts[tagName];
+        }
         entryDrafts[idx].selectedTags = arr;
         renderEntryRows();
       });
+    });
+
+    wrap.querySelectorAll(".entry-row").forEach(function (rowEl) {
+      var idx = Number(rowEl.getAttribute("data-row-idx"));
+      bindSplitInputsForDraft(rowEl, idx);
     });
   }
 
@@ -493,6 +599,47 @@
     if (source === "special") return "特別費タンク";
     if (source === "advance") return "立替経費";
     return "日常予算";
+  }
+
+  function refreshEditSplitBox() {
+    if (!editDraft) return;
+    var editBox = document.querySelector("#historyList .edit-box");
+    if (!editBox) return;
+    var box = editBox.querySelector(".tag-split-box");
+    var html = buildTagSplitBoxHtml(editDraft.tags, editDraft.amount, editDraft.tagAmounts, "edit");
+    if (!html) {
+      if (box) box.remove();
+      return;
+    }
+    if (box) {
+      var activeTag = document.activeElement && document.activeElement.getAttribute("data-tag");
+      box.outerHTML = html;
+      bindSplitInputsForEdit(editBox);
+      if (activeTag) {
+        var targetInp = editBox.querySelector('.edit-tag-amt[data-tag="' + CSS.escape(activeTag) + '"]');
+        if (targetInp) {
+          targetInp.focus();
+          var vLen = targetInp.value.length;
+          targetInp.setSelectionRange(vLen, vLen);
+        }
+      }
+    }
+  }
+
+  function bindSplitInputsForEdit(editBoxEl) {
+    editBoxEl.querySelectorAll(".edit-tag-amt").forEach(function (inp) {
+      inp.addEventListener("input", function () {
+        if (!editDraft) return;
+        var tName = inp.getAttribute("data-tag");
+        if (!editDraft.tagAmounts) editDraft.tagAmounts = {};
+        if (inp.value === "") {
+          delete editDraft.tagAmounts[tName];
+        } else {
+          editDraft.tagAmounts[tName] = inp.value;
+        }
+        refreshEditSplitBox();
+      });
+    });
   }
 
   function renderHistory() {
@@ -540,6 +687,8 @@
           );
         }).join("");
 
+        var editSplitHtml = buildTagSplitBoxHtml(dTags, editDraft.amount, editDraft.tagAmounts, "edit");
+
         return (
           '<div class="history-item">' +
           '<div class="edit-box">' +
@@ -557,8 +706,9 @@
           '</div>' +
           '<span class="edit-sub-label">メモ</span>' +
           '<input type="text" class="edit-input" id="editMemoInput" placeholder="メモ" value="' + S.escapeHtml(editDraft.memo || "") + '" />' +
-          '<span class="edit-sub-label">タグ</span>' +
+          '<span class="edit-sub-label">タグ（複数選択で内訳入力可）</span>' +
           '<div class="tag-selector-wrap">' + editTagChips + '</div>' +
+          editSplitHtml +
           '<div class="edit-actions">' +
           '<button type="button" class="edit-cancel-btn" id="cancelEditBtn">キャンセル</button>' +
           '<button type="button" class="edit-save-btn" data-id="' + S.escapeHtml(item.id) + '">保存</button>' +
@@ -571,8 +721,13 @@
       var source = item.source || "daily";
       var tagClass = source === "special" ? "tag-special" : (source === "advance" ? "tag-advance" : "tag-daily");
       var pm = S.normalizePaymentMethod(item.paymentMethod);
-      var tagsHtml = (Array.isArray(item.tags) ? item.tags : []).map(function (t) {
-        return '<span class="tag-badge-chip">' + S.escapeHtml(t) + '</span>';
+      var itemTags = Array.isArray(item.tags) ? item.tags : [];
+      var resolved = S.resolveTagAllocations(item.amount, itemTags, item.tagAmounts);
+      var tagsHtml = itemTags.map(function (t) {
+        var subAmt = (itemTags.length >= 2 && resolved.allocations[t] !== undefined)
+          ? (" " + S.formatYen(resolved.allocations[t]))
+          : "";
+        return '<span class="tag-badge-chip">' + S.escapeHtml(t + subAmt) + '</span>';
       }).join("");
 
       return (
@@ -613,6 +768,14 @@
         var target = S.expenses.find(function (e) { return String(e.id) === String(id); });
         if (!target) return;
         editingExpenseId = target.id;
+        var clonedTagAmounts = {};
+        if (target.tagAmounts && typeof target.tagAmounts === "object") {
+          Object.keys(target.tagAmounts).forEach(function (k) {
+            if (target.tagAmounts[k] !== "" && target.tagAmounts[k] !== null && target.tagAmounts[k] !== undefined) {
+              clonedTagAmounts[k] = String(target.tagAmounts[k]);
+            }
+          });
+        }
         editDraft = {
           id: target.id,
           date: target.date || S.getTodayLocal().dateStr,
@@ -620,7 +783,8 @@
           memo: target.memo || "",
           source: target.source || "daily",
           paymentMethod: S.normalizePaymentMethod(target.paymentMethod),
-          tags: Array.isArray(target.tags) ? target.tags.slice() : []
+          tags: Array.isArray(target.tags) ? target.tags.slice() : [],
+          tagAmounts: clonedTagAmounts
         };
         renderHistory();
       });
@@ -651,6 +815,20 @@
       if (mEl) editDraft.memo = mEl.value;
     }
 
+    var editAmtInp = document.getElementById("editAmountInput");
+    if (editAmtInp) {
+      editAmtInp.addEventListener("input", function () {
+        if (!editDraft) return;
+        editDraft.amount = Number(editAmtInp.value) || 0;
+        refreshEditSplitBox();
+      });
+    }
+
+    var activeEditBox = listEl.querySelector(".edit-box");
+    if (activeEditBox) {
+      bindSplitInputsForEdit(activeEditBox);
+    }
+
     listEl.querySelectorAll("[data-edit-source]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         if (!editDraft) return;
@@ -659,6 +837,7 @@
         editDraft.source = nextSrc;
         var pool = (S.state.tagsBySource && S.state.tagsBySource[nextSrc]) || [];
         editDraft.tags = pool.length > 0 ? [pool[0]] : [];
+        editDraft.tagAmounts = {};
         renderHistory();
       });
     });
@@ -678,9 +857,14 @@
         syncEditInputsToDraft();
         var tName = btn.getAttribute("data-edit-tag");
         var arr = editDraft.tags || [];
+        if (!editDraft.tagAmounts) editDraft.tagAmounts = {};
         var pos = arr.indexOf(tName);
-        if (pos === -1) arr.push(tName);
-        else arr.splice(pos, 1);
+        if (pos === -1) {
+          arr.push(tName);
+        } else {
+          arr.splice(pos, 1);
+          delete editDraft.tagAmounts[tName];
+        }
         editDraft.tags = arr;
         renderHistory();
       });
@@ -702,9 +886,20 @@
         if (!target || !editDraft) return;
         syncEditInputsToDraft();
 
-        var nextAmt = Number(editDraft.amount) || 0;
+        var nextAmt = Math.round(Number(editDraft.amount) || 0);
         if (nextAmt <= 0) {
           window.alert("金額は1円以上で入力してください。");
+          return;
+        }
+
+        var nextTags = Array.isArray(editDraft.tags) ? editDraft.tags.slice() : [];
+        var splitRes = S.resolveTagAllocations(nextAmt, nextTags, editDraft.tagAmounts);
+        if (!splitRes.valid) {
+          if (splitRes.reason === "over_total") {
+            window.alert("タグの内訳合計（" + S.formatYen(splitRes.explicitSum) + "）が支払額（" + S.formatYen(nextAmt) + "）を超えています。");
+          } else {
+            window.alert("全タグの内訳合計（" + S.formatYen(splitRes.explicitSum) + "）が支払額（" + S.formatYen(nextAmt) + "）と一致していません。");
+          }
           return;
         }
 
@@ -713,7 +908,8 @@
         target.memo = String(editDraft.memo || "").trim();
         target.source = editDraft.source || "daily";
         target.paymentMethod = S.normalizePaymentMethod(editDraft.paymentMethod);
-        target.tags = Array.isArray(editDraft.tags) ? editDraft.tags.slice() : [];
+        target.tags = nextTags;
+        target.tagAmounts = nextTags.length >= 2 ? splitRes.allocations : {};
 
         editingExpenseId = null;
         editDraft = null;
@@ -751,10 +947,22 @@
     initDrafts();
     var today = S.getTodayLocal();
     var validEntries = [];
+    var validationError = "";
 
-    entryDrafts.forEach(function (d) {
+    entryDrafts.forEach(function (d, idx) {
+      if (validationError) return;
       var amt = Math.round(Number(d.amount) || 0);
       if (amt > 0) {
+        var tags = Array.isArray(d.selectedTags) ? d.selectedTags.slice() : [];
+        var splitRes = S.resolveTagAllocations(amt, tags, d.tagAmounts);
+        if (!splitRes.valid) {
+          if (splitRes.reason === "over_total") {
+            validationError = "支払い" + (idx + 1) + "：タグ内訳の合計（" + S.formatYen(splitRes.explicitSum) + "）が支払額（" + S.formatYen(amt) + "）を超えています。";
+          } else {
+            validationError = "支払い" + (idx + 1) + "：全タグの内訳合計（" + S.formatYen(splitRes.explicitSum) + "）が支払額（" + S.formatYen(amt) + "）と一致していません。";
+          }
+          return;
+        }
         validEntries.push({
           id: "exp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
           date: today.dateStr,
@@ -762,11 +970,17 @@
           memo: String(d.memo || "").trim(),
           source: d.source || "daily",
           paymentMethod: S.normalizePaymentMethod(d.paymentMethod),
-          tags: Array.isArray(d.selectedTags) ? d.selectedTags.slice() : [],
+          tags: tags,
+          tagAmounts: tags.length >= 2 ? splitRes.allocations : {},
           createdAt: Date.now()
         });
       }
     });
+
+    if (validationError) {
+      window.alert(validationError);
+      return;
+    }
 
     if (validEntries.length === 0) {
       window.alert("金額を1円以上入力してください。");

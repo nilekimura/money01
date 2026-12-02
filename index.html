@@ -1131,17 +1131,20 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       background: #FFFDF9;
       border: 1.5px solid var(--border);
       border-radius: 14px;
       padding: 10px 12px;
+      flex-wrap: wrap;
     }
 
     .field-label {
       font-size: 15px;
       font-weight: 800;
       color: var(--ink-main);
+      flex: 1;
+      min-width: 110px;
     }
 
     .small-num-input {
@@ -1154,6 +1157,73 @@
       border-radius: 12px;
       border: 2px solid #CBD5E1;
       background: #FFFFFF;
+    }
+
+    .fixed-item-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .fixed-mini-btn {
+      border: none;
+      background: #F3F4F6;
+      color: #4B5563;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 6px 8px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .fixed-mini-btn.del {
+      background: var(--coral-soft);
+      color: #BE123C;
+    }
+
+    .pie-wrap-box {
+      background: #FFFFFF;
+      border: 1.5px solid #F1E7D8;
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .pie-chart-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      width: 100%;
+      flex-wrap: wrap;
+    }
+
+    .pie-legend-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 150px;
+      flex: 1;
+    }
+
+    .pie-legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      gap: 8px;
+    }
+
+    .pie-legend-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
     }
 
     .summary-banner {
@@ -1508,6 +1578,7 @@
       <div class="card">
         <h2 class="card-heading"><span>最近の履歴</span><span id="historyCount" style="font-size:13px;color:var(--ink-sub);"></span></h2>
         <div id="historyList"></div>
+        <div id="historyLoadMoreWrap"></div>
       </div>
     </section>
 
@@ -1522,7 +1593,7 @@
           </div>
         </div>
         <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
-          日常／特別費タンク／立替経費（対象外メモ）と、メモ（項目）・タグごとの内訳を確認できます。
+          日常／特別費タンク／立替経費と、タグ別集計の円グラフを確認できます。
         </p>
         <div id="archiveListContainer"></div>
       </div>
@@ -1538,32 +1609,7 @@
           各固定費の当月実績を入力し、「この月の貯金を確定する」を押すと、確定した貯金額がリング貯金に反映されます（手取り月収 <strong id="closingIncomeLabel">¥300,000</strong> 基準）。
         </p>
 
-        <div class="field-grid">
-          <div class="field-row">
-            <span class="field-label">家賃（実績）</span>
-            <input type="number" class="small-num-input" data-actual-fixed="rent" />
-          </div>
-          <div class="field-row">
-            <span class="field-label">交通費（実績）</span>
-            <input type="number" class="small-num-input" data-actual-fixed="transport" />
-          </div>
-          <div class="field-row">
-            <span class="field-label">電気代（実績）</span>
-            <input type="number" class="small-num-input" data-actual-fixed="electricity" />
-          </div>
-          <div class="field-row">
-            <span class="field-label">ガス・水道代（実績）</span>
-            <input type="number" class="small-num-input" data-actual-fixed="gasWater" />
-          </div>
-          <div class="field-row">
-            <span class="field-label">通信・サブスク（実績）</span>
-            <input type="number" class="small-num-input" data-actual-fixed="telecom" />
-          </div>
-          <div class="field-row">
-            <span class="field-label">カード固定費分（実績）</span>
-            <input type="number" class="small-num-input" data-actual-fixed="cardFixed" />
-          </div>
-        </div>
+        <div class="field-grid" id="actualFixedFieldsGrid"></div>
 
         <div class="summary-banner" style="margin-top:14px;">
           <div class="summary-banner-title">この月に貯金に回せる確定見込み額</div>
@@ -1650,35 +1696,40 @@
       </div>
 
       <div class="card">
-        <h2 class="card-heading"><span>固定費の内訳（基本設定・実数値入力）</span></h2>
-        <div class="field-grid">
-          <div class="field-row">
-            <span class="field-label">家賃</span>
-            <input type="number" class="small-num-input" data-fixed="rent" />
-          </div>
-          <div class="field-row">
-            <span class="field-label">交通費</span>
-            <input type="number" class="small-num-input" data-fixed="transport" />
-          </div>
-          <div class="field-row">
-            <span class="field-label">電気代</span>
-            <input type="number" class="small-num-input" data-fixed="electricity" />
-          </div>
-          <div class="field-row">
-            <span class="field-label">ガス・水道代</span>
-            <input type="number" class="small-num-input" data-fixed="gasWater" />
-          </div>
-          <div class="field-row">
-            <span class="field-label">通信・サブスク</span>
-            <input type="number" class="small-num-input" data-fixed="telecom" />
-          </div>
-          <div class="field-row">
-            <span class="field-label">カード固定費分</span>
-            <input type="number" class="small-num-input" data-fixed="cardFixed" />
-          </div>
+        <h2 class="card-heading"><span>固定費の内訳（項目の編集・追加・実数値入力）</span></h2>
+        <div class="field-grid" id="fixedItemsList"></div>
+        <div class="tag-manage-row" style="margin-top:10px;">
+          <input type="text" class="tag-add-input" id="newFixedItemNameInput" placeholder="新しい固定費項目名（例：ジム、NHK）" />
+          <input type="number" inputmode="numeric" class="tag-add-input" id="newFixedItemAmountInput" placeholder="金額" style="max-width:120px;text-align:right;" />
+          <button type="button" class="tag-add-btn" id="addFixedItemBtn">追加</button>
         </div>
         <div style="margin-top:10px;font-size:15px;font-weight:900;text-align:right;">
           固定費合計：<span id="fixedTotalDisplay">¥157,760</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-heading"><span>借り（MS / MB / PP / MO）</span></h2>
+        <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
+          手動入力メモ用（全体の集計・予算・貯金には反映されません）。
+        </p>
+        <div class="field-grid">
+          <div class="field-row">
+            <span class="field-label">MS</span>
+            <input type="number" class="small-num-input" data-borrow="MS" />
+          </div>
+          <div class="field-row">
+            <span class="field-label">MB</span>
+            <input type="number" class="small-num-input" data-borrow="MB" />
+          </div>
+          <div class="field-row">
+            <span class="field-label">PP</span>
+            <input type="number" class="small-num-input" data-borrow="PP" />
+          </div>
+          <div class="field-row">
+            <span class="field-label">MO</span>
+            <input type="number" class="small-num-input" data-borrow="MO" />
+          </div>
         </div>
       </div>
 
@@ -1738,21 +1789,28 @@
       var WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
       var MON_START_WEEKDAYS = ["月", "火", "水", "木", "金", "土", "日"];
 
-      var FIXED_KEYS = ["rent", "transport", "electricity", "gasWater", "telecom", "cardFixed"];
-      var FIXED_LABELS = {
-        rent: "家賃",
-        transport: "交通費",
-        electricity: "電気代",
-        gasWater: "ガス・水道代",
-        telecom: "通信・サブスク",
-        cardFixed: "カード固定費分"
-      };
+      var DEFAULT_FIXED_ITEMS = [
+        { id: "rent", label: "家賃", amount: 70000 },
+        { id: "transport", label: "交通費", amount: 10000 },
+        { id: "electricity", label: "電気代", amount: 10000 },
+        { id: "gasWater", label: "ガス・水道代", amount: 5000 },
+        { id: "telecom", label: "通信・サブスク", amount: 2760 },
+        { id: "cardFixed", label: "カード固定費分", amount: 60000 }
+      ];
+
+      var BORROW_KEYS = ["MS", "MB", "PP", "MO"];
 
       var DEFAULT_TAGS = {
         daily: ["おひる", "ばんめし", "のみもの", "スーパー", "その他"],
         special: ["あそび", "ごはん", "おうち", "サバイブ"],
         advance: ["立替", "その他"]
       };
+
+      var PIE_COLORS = [
+        "#14B8A6", "#FF6B6B", "#38BDF8", "#FB923C",
+        "#A855F7", "#FACC15", "#EC4899", "#22C55E",
+        "#6366F1", "#F43F5E"
+      ];
 
       function normalizeSource(src) {
         var v = String(src || "").trim().toLowerCase();
@@ -1815,6 +1873,57 @@
         return [];
       }
 
+      function normalizeFixedItems(rawItems, rawFixedObj) {
+        if (Array.isArray(rawItems) && rawItems.length > 0) {
+          return rawItems.map(function (it, idx) {
+            return {
+              id: String(it.id || ("fixed_" + idx)),
+              label: String(it.label || "固定費").trim() || "固定費",
+              amount: Number(it.amount) || 0
+            };
+          });
+        }
+        if (rawFixedObj && typeof rawFixedObj === "object") {
+          var mapped = DEFAULT_FIXED_ITEMS.map(function (def) {
+            return {
+              id: def.id,
+              label: def.label,
+              amount: rawFixedObj[def.id] != null ? (Number(rawFixedObj[def.id]) || 0) : def.amount
+            };
+          });
+          Object.keys(rawFixedObj).forEach(function (k) {
+            var exists = mapped.some(function (m) { return m.id === k; });
+            if (!exists) {
+              mapped.push({
+                id: k,
+                label: k,
+                amount: Number(rawFixedObj[k]) || 0
+              });
+            }
+          });
+          return mapped;
+        }
+        return cloneObj(DEFAULT_FIXED_ITEMS);
+      }
+
+      function fixedItemsToMap(items) {
+        var map = {};
+        (items || []).forEach(function (it) {
+          map[it.id] = Number(it.amount) || 0;
+        });
+        return map;
+      }
+
+      function normalizeBorrowObj(rawBorrow) {
+        var src = (rawBorrow && typeof rawBorrow === "object") ? rawBorrow : {};
+        return {
+          MS: Number(src.MS) || 0,
+          MB: Number(src.MB) || 0,
+          PP: Number(src.PP) || 0,
+          MO: Number(src.MO) || 0
+        };
+      }
+
       function getNowDate() {
         return new Date();
       }
@@ -1847,14 +1956,9 @@
 
       var DEFAULT_STATE = {
         income: 300000,
-        fixed: {
-          rent: 70000,
-          transport: 10000,
-          electricity: 10000,
-          gasWater: 5000,
-          telecom: 2760,
-          cardFixed: 60000
-        },
+        fixedItems: cloneObj(DEFAULT_FIXED_ITEMS),
+        fixed: fixedItemsToMap(DEFAULT_FIXED_ITEMS),
+        borrow: { MS: 0, MB: 0, PP: 0, MO: 0 },
         dailyBudget: 1500,
         specialMonthly: 40000,
         specialBase: 40000,
@@ -1911,6 +2015,17 @@
         });
       }
 
+      function getSortedExpensesDesc(list) {
+        return (list || []).slice().sort(function (a, b) {
+          var da = normalizeDateStr(a.date);
+          var db = normalizeDateStr(b.date);
+          if (da !== db) return da < db ? 1 : -1;
+          var ia = String(a.id || "");
+          var ib = String(b.id || "");
+          return ia < ib ? 1 : (ia > ib ? -1 : 0);
+        });
+      }
+
       function mergeExpensesWithLocalAdvance(remoteList, localList) {
         var normalizedRemote = normalizeExpenses(remoteList);
         var localById = {};
@@ -1963,9 +2078,25 @@
         });
       }
 
+      function mergeWishlistById(remoteList, localList) {
+        var rem = normalizeWishlist(remoteList);
+        var loc = normalizeWishlist(localList);
+        if (rem.length === 0) return loc;
+        if (loc.length === 0) return rem;
+        var map = {};
+        rem.forEach(function (it) { map[String(it.id)] = it; });
+        loc.forEach(function (it) {
+          if (!map[String(it.id)]) map[String(it.id)] = it;
+        });
+        return Object.keys(map).map(function (k) { return map[k]; });
+      }
+
       function parseStateObject(p) {
-        return Object.assign(cloneObj(DEFAULT_STATE), p, {
-          fixed: Object.assign(cloneObj(DEFAULT_STATE.fixed), p.fixed || {}),
+        var fixedItems = normalizeFixedItems(p.fixedItems, p.fixed);
+        var base = Object.assign(cloneObj(DEFAULT_STATE), p, {
+          fixedItems: fixedItems,
+          fixed: fixedItemsToMap(fixedItems),
+          borrow: normalizeBorrowObj(p.borrow),
           tags: normalizeTagsObj(p.tags),
           activeSpecialMonth: p.activeSpecialMonth ? String(p.activeSpecialMonth) : "",
           settledWeeklyBalanceByMon: (p.settledWeeklyBalanceByMon && typeof p.settledWeeklyBalanceByMon === "object")
@@ -1979,6 +2110,7 @@
           wishlist: normalizeWishlist(p.wishlist),
           expenses: Array.isArray(p.expenses) ? normalizeExpenses(p.expenses) : cloneObj(DEFAULT_STATE.expenses)
         });
+        return base;
       }
 
       function resetSpecialTankForCurrentMonth(targetState) {
@@ -2115,17 +2247,22 @@
 
       var state = loadLocal();
       state.tags = normalizeTagsObj(state.tags);
+      state.fixedItems = normalizeFixedItems(state.fixedItems, state.fixed);
+      state.fixed = fixedItemsToMap(state.fixedItems);
+      state.borrow = normalizeBorrowObj(state.borrow);
       var initialMonthReset = resetSpecialTankForCurrentMonth(state);
       var initialWeekSync = syncWeeklyBalanceToTank(state);
       pendingWeekNotice = initialWeekSync.pendingNotice;
 
       var entryRows = [{ amount: "", memo: "", source: "daily", tags: [] }];
+      var historyVisibleCount = 30;
       var archiveGranularity = "month";
       var selectedClosingMonth = getCurrentYm();
-      var draftActualFixed = cloneObj(state.fixed);
+      var draftActualFixedList = cloneObj(state.fixedItems);
       var hasUnsavedSettings = false;
       var editingExpenseId = null;
       var editingWishId = null;
+      var editingFixedId = null;
       var popupTimer = null;
 
       function getAvailableTagsForSource(src) {
@@ -2215,9 +2352,12 @@
 
       function buildStatePayload() {
         var curYm = getCurrentYm();
+        var fixedList = normalizeFixedItems(state.fixedItems, state.fixed);
         return {
           income: state.income,
-          fixed: cloneObj(state.fixed),
+          fixedItems: fixedList,
+          fixed: fixedItemsToMap(fixedList),
+          borrow: normalizeBorrowObj(state.borrow),
           dailyBudget: state.dailyBudget,
           specialMonthly: state.specialMonthly,
           specialBase: Math.max(0, Number(state.specialMonthly) || 0),
@@ -2241,7 +2381,8 @@
         saveLocal();
         sendSheet({
           action: "updateState",
-          state: buildStatePayload()
+          state: buildStatePayload(),
+          wishlist: normalizeWishlist(state.wishlist || [])
         });
       }
 
@@ -2267,7 +2408,8 @@
             dailyBudget: Number(state.dailyBudget) || 0,
             specialMonthly: Number(state.specialMonthly) || 0
           },
-          state: buildStatePayload()
+          state: buildStatePayload(),
+          wishlist: normalizeWishlist(state.wishlist || [])
         });
         return true;
       }
@@ -2294,6 +2436,9 @@
               var localLastExport = state.lastDailyExportDate || "";
               var localExpenses = normalizeExpenses(state.expenses);
               var localTags = normalizeTagsObj(state.tags);
+              var localWishlist = normalizeWishlist(state.wishlist);
+              var localBorrow = normalizeBorrowObj(state.borrow);
+              var localFixedItems = normalizeFixedItems(state.fixedItems, state.fixed);
 
               if (res.state && typeof res.state === "object") {
                 var merged = parseStateObject(res.state);
@@ -2309,17 +2454,37 @@
                   merged.tags = normalizeTagsObj(res.state.tags);
                 }
 
+                if (Array.isArray(res.wishlist) && res.wishlist.length > 0) {
+                  merged.wishlist = mergeWishlistById(res.wishlist, localWishlist);
+                } else if (Array.isArray(res.state.wishlist) && res.state.wishlist.length > 0) {
+                  merged.wishlist = mergeWishlistById(res.state.wishlist, localWishlist);
+                } else if (localWishlist.length > 0) {
+                  merged.wishlist = localWishlist;
+                }
+
+                if (!res.state.borrow) {
+                  merged.borrow = localBorrow;
+                }
+                if (!res.state.fixedItems && !res.state.fixed) {
+                  merged.fixedItems = localFixedItems;
+                  merged.fixed = fixedItemsToMap(localFixedItems);
+                }
+
                 if (localLastExport > (merged.lastDailyExportDate || "")) {
                   merged.specialMonthly = localSpecialMonthly;
                   merged.ringBase = localRingBase;
                   merged.lastDailyExportDate = localLastExport;
                 }
                 state = merged;
-              } else if (Array.isArray(res.expenses) && res.expenses.length > 0) {
-                state.expenses = mergeExpensesWithLocalAdvance(res.expenses, localExpenses);
-                state.tags = localTags;
               } else {
-                state.expenses = localExpenses;
+                if (Array.isArray(res.expenses) && res.expenses.length > 0) {
+                  state.expenses = mergeExpensesWithLocalAdvance(res.expenses, localExpenses);
+                } else {
+                  state.expenses = localExpenses;
+                }
+                if (Array.isArray(res.wishlist) && res.wishlist.length > 0) {
+                  state.wishlist = mergeWishlistById(res.wishlist, localWishlist);
+                }
                 state.tags = localTags;
               }
 
@@ -2330,7 +2495,7 @@
               }
               var dailyExported = runDailySheetExportIfNeeded(false);
 
-              draftActualFixed = cloneObj(state.fixed);
+              draftActualFixedList = cloneObj(state.fixedItems);
               hasUnsavedSettings = false;
               saveLocal();
               renderAll();
@@ -2369,23 +2534,22 @@
           .replace(/>/g, "&gt;");
       }
 
-      function sumFixedObj(obj) {
-        var f = obj || {};
-        return FIXED_KEYS.reduce(function (acc, k) {
-          return acc + (Number(f[k]) || 0);
+      function sumFixedList(list) {
+        return (list || []).reduce(function (acc, it) {
+          return acc + (Number(it.amount) || 0);
         }, 0);
       }
 
       function getFixedTotal() {
-        return sumFixedObj(state.fixed);
+        return sumFixedList(state.fixedItems);
       }
 
       function getMonthlyDailyBudget() {
         return (Number(state.dailyBudget) || 0) * 30;
       }
 
-      function getMonthlyRingSavings(customFixedObj) {
-        var fixedSum = customFixedObj ? sumFixedObj(customFixedObj) : getFixedTotal();
+      function getMonthlyRingSavings(customFixedList) {
+        var fixedSum = customFixedList ? sumFixedList(customFixedList) : getFixedTotal();
         return (Number(state.income) || 0) -
                fixedSum -
                getMonthlyDailyBudget() -
@@ -2410,6 +2574,7 @@
         if (tabName === "settings") {
           renderFlowBar();
           renderSettingsTags();
+          renderFixedItemsList();
           syncSettingInputs();
         }
       }
@@ -2531,7 +2696,7 @@
         spBarEl.style.width = spBarWidth + "%";
         spBarEl.className = "graphic-bar-fill " + (spPct > 100 ? "over-fill" : "special-fill");
         applyPctBadge(document.getElementById("monthlySpecialPctBadge"), spPct);
-        document.getElementById("monthlySpecialPeriodText").textContent = curMonth.label + "（" + curMonth.start + "〜" + curMonth.end + "）";
+        document.getElementById("monthlySpecialPeriodText").textContent = curMonth.label + "（" + curMonth.start.slice(5) + "〜" + curMonth.end.slice(5) + "）";
         document.getElementById("monthlySpecialBudgetText").textContent = "月間特別費タンク：" + yen(specialBudget);
         document.getElementById("monthlySpecialSpentText").textContent = "使用：" + yen(specialSpent);
         applyRemainPill(document.getElementById("monthlySpecialRemainPill"), specialBudget - specialSpent);
@@ -2787,7 +2952,6 @@
         document.querySelectorAll("#periodTabs .period-btn").forEach(function (b) {
           b.classList.toggle("active", b.getAttribute("data-period") === state.periodType);
         });
-
         var nav = document.getElementById("offsetNav");
         if (state.periodType === "today") {
           nav.style.display = "none";
@@ -2993,6 +3157,141 @@
         inp.value = "";
       }
 
+      function renderFixedItemsList() {
+        var container = document.getElementById("fixedItemsList");
+        if (!container) return;
+        state.fixedItems = normalizeFixedItems(state.fixedItems, state.fixed);
+        state.fixed = fixedItemsToMap(state.fixedItems);
+
+        container.innerHTML = state.fixedItems.map(function (it) {
+          var safeId = esc(it.id);
+          if (String(editingFixedId) === String(it.id)) {
+            return (
+              '<div class="field-row">' +
+                '<input type="text" class="edit-input" id="fixed-edit-name-' + safeId + '" value="' + esc(it.label) + '" placeholder="項目名" style="flex:1;min-width:120px;" />' +
+                '<div class="fixed-item-actions">' +
+                  '<button type="button" class="edit-save-btn" data-fixed-save="' + safeId + '">確定</button>' +
+                  '<button type="button" class="edit-cancel-btn" data-fixed-cancel="1">戻す</button>' +
+                '</div>' +
+              '</div>'
+            );
+          }
+
+          return (
+            '<div class="field-row">' +
+              '<span class="field-label">' + esc(it.label) + '</span>' +
+              '<div class="fixed-item-actions">' +
+                '<input type="number" class="small-num-input" data-fixed-amt-id="' + safeId + '" value="' + esc(it.amount) + '" />' +
+                '<button type="button" class="fixed-mini-btn" data-fixed-edit="' + safeId + '">名称編集</button>' +
+                '<button type="button" class="fixed-mini-btn del" data-fixed-del="' + safeId + '">×</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join("");
+
+        container.querySelectorAll("[data-fixed-amt-id]").forEach(function (inp) {
+          inp.addEventListener("input", function () {
+            var id = inp.getAttribute("data-fixed-amt-id");
+            var val = Number(inp.value) || 0;
+            state.fixedItems = state.fixedItems.map(function (it) {
+              return String(it.id) === String(id) ? Object.assign({}, it, { amount: val }) : it;
+            });
+            state.fixed = fixedItemsToMap(state.fixedItems);
+            hasUnsavedSettings = true;
+            saveLocal();
+            setSyncStatus("dirty", "未保存の変更あり");
+            updateSettingDisplays();
+            renderFlowBar();
+            if (document.getElementById("tab-cardcheck").style.display !== "none") {
+              updateClosingPreview();
+            }
+          });
+        });
+
+        container.querySelectorAll("[data-fixed-edit]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            editingFixedId = btn.getAttribute("data-fixed-edit");
+            renderFixedItemsList();
+          });
+        });
+
+        container.querySelectorAll("[data-fixed-cancel]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            editingFixedId = null;
+            renderFixedItemsList();
+          });
+        });
+
+        container.querySelectorAll("[data-fixed-save]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var id = btn.getAttribute("data-fixed-save");
+            var nameInp = document.getElementById("fixed-edit-name-" + id);
+            var nextLabel = (nameInp ? nameInp.value : "").trim();
+            if (nextLabel) {
+              state.fixedItems = state.fixedItems.map(function (it) {
+                return String(it.id) === String(id) ? Object.assign({}, it, { label: nextLabel }) : it;
+              });
+              hasUnsavedSettings = true;
+              saveLocal();
+              setSyncStatus("dirty", "未保存の変更あり");
+            }
+            editingFixedId = null;
+            renderFixedItemsList();
+            if (document.getElementById("tab-cardcheck").style.display !== "none") {
+              renderMonthClosing();
+            }
+          });
+        });
+
+        container.querySelectorAll("[data-fixed-del]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var id = btn.getAttribute("data-fixed-del");
+            state.fixedItems = state.fixedItems.filter(function (it) {
+              return String(it.id) !== String(id);
+            });
+            state.fixed = fixedItemsToMap(state.fixedItems);
+            hasUnsavedSettings = true;
+            saveLocal();
+            setSyncStatus("dirty", "未保存の変更あり");
+            renderFixedItemsList();
+            updateSettingDisplays();
+            renderFlowBar();
+            if (document.getElementById("tab-cardcheck").style.display !== "none") {
+              renderMonthClosing();
+            }
+          });
+        });
+      }
+
+      function addFixedItem() {
+        var nameInp = document.getElementById("newFixedItemNameInput");
+        var amtInp = document.getElementById("newFixedItemAmountInput");
+        if (!nameInp) return;
+        var label = (nameInp.value || "").trim();
+        var amt = Number(amtInp ? amtInp.value : 0) || 0;
+        if (!label) return;
+
+        var newId = "fixed_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5);
+        state.fixedItems.push({
+          id: newId,
+          label: label,
+          amount: amt
+        });
+        state.fixed = fixedItemsToMap(state.fixedItems);
+        nameInp.value = "";
+        if (amtInp) amtInp.value = "";
+
+        hasUnsavedSettings = true;
+        saveLocal();
+        setSyncStatus("dirty", "未保存の変更あり");
+        renderFixedItemsList();
+        updateSettingDisplays();
+        renderFlowBar();
+        if (document.getElementById("tab-cardcheck").style.display !== "none") {
+          renderMonthClosing();
+        }
+      }
+
       function updateSubmitLabel() {
         var validCount = entryRows.filter(function (r) { return Number(r.amount) > 0; }).length;
         document.getElementById("submitExpensesBtn").textContent =
@@ -3191,15 +3490,19 @@
 
       function renderHistory() {
         var list = document.getElementById("historyList");
-        var expenses = state.expenses || [];
-        document.getElementById("historyCount").textContent = expenses.length + "件";
+        var loadMoreWrap = document.getElementById("historyLoadMoreWrap");
+        var sortedExpenses = getSortedExpensesDesc(state.expenses || []);
+        document.getElementById("historyCount").textContent = sortedExpenses.length + "件";
 
-        if (expenses.length === 0) {
+        if (sortedExpenses.length === 0) {
           list.innerHTML = '<p style="color:var(--ink-sub);font-size:15px;">まだ支出履歴はありません。</p>';
+          loadMoreWrap.innerHTML = "";
           return;
         }
 
-        list.innerHTML = expenses.slice(0, 30).map(function (item) {
+        var visibleItems = sortedExpenses.slice(0, historyVisibleCount);
+
+        list.innerHTML = visibleItems.map(function (item) {
           var src = normalizeSource(item.source);
           var cleanDate = normalizeDateStr(item.date);
           var safeId = esc(item.id);
@@ -3264,6 +3567,23 @@
             '</div>'
           );
         }).join("");
+
+        if (sortedExpenses.length > historyVisibleCount) {
+          var restCount = sortedExpenses.length - historyVisibleCount;
+          loadMoreWrap.innerHTML =
+            '<button type="button" class="add-row-btn" id="loadMoreHistoryBtn" style="margin-top:10px;">' +
+              'もっと見る（残り ' + restCount + '件・30件ずつ表示）' +
+            '</button>';
+          var moreBtn = document.getElementById("loadMoreHistoryBtn");
+          if (moreBtn) {
+            moreBtn.addEventListener("click", function () {
+              historyVisibleCount += 30;
+              renderHistory();
+            });
+          }
+        } else {
+          loadMoreWrap.innerHTML = "";
+        }
 
         list.querySelectorAll("[data-edit-tag-val]").forEach(function (btn) {
           btn.addEventListener("click", function () {
@@ -3345,6 +3665,68 @@
         };
       }
 
+      function buildTagPieChartHtml(byTag) {
+        var tagEntries = Object.keys(byTag || {}).sort(function (t1, t2) {
+          return byTag[t2] - byTag[t1];
+        });
+        var total = tagEntries.reduce(function (sum, k) { return sum + (Number(byTag[k]) || 0); }, 0);
+
+        if (tagEntries.length === 0 || total <= 0) {
+          return '<div class="pie-wrap-box"><span style="font-size:12px;color:var(--ink-sub);">タグ集計データなし</span></div>';
+        }
+
+        var cx = 64, cy = 64, r = 56;
+        var curAngle = -Math.PI / 2;
+        var paths = [];
+        var legendItems = [];
+
+        tagEntries.forEach(function (tName, idx) {
+          var val = Number(byTag[tName]) || 0;
+          var frac = val / total;
+          var color = PIE_COLORS[idx % PIE_COLORS.length];
+          var sweep = frac * Math.PI * 2;
+          var endAngle = curAngle + sweep;
+
+          if (tagEntries.length === 1 || frac >= 0.9999) {
+            paths.push('<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + color + '" />');
+          } else {
+            var x1 = cx + r * Math.cos(curAngle);
+            var y1 = cy + r * Math.sin(curAngle);
+            var x2 = cx + r * Math.cos(endAngle);
+            var y2 = cy + r * Math.sin(endAngle);
+            var largeArc = sweep > Math.PI ? 1 : 0;
+            paths.push(
+              '<path d="M ' + cx + ' ' + cy + ' L ' + x1.toFixed(2) + ' ' + y1.toFixed(2) +
+              ' A ' + r + ' ' + r + ' 0 ' + largeArc + ' 1 ' + x2.toFixed(2) + ' ' + y2.toFixed(2) + ' Z" fill="' + color + '" />'
+            );
+          }
+
+          curAngle = endAngle;
+          var pct = Math.round(frac * 100);
+          legendItems.push(
+            '<div class="pie-legend-item">' +
+              '<span class="pie-legend-left"><span class="dot" style="background:' + color + ';"></span><span>#' + esc(tName) + ' (' + pct + '%)</span></span>' +
+              '<span>' + yen(val) + '</span>' +
+            '</div>'
+          );
+        });
+
+        var svgHtml =
+          '<svg width="128" height="128" viewBox="0 0 128 128" style="flex-shrink:0;">' +
+            paths.join("") +
+          '</svg>';
+
+        return (
+          '<div class="pie-wrap-box">' +
+            '<div style="width:100%;font-size:12px;font-weight:800;color:var(--ink-sub);">タグ別集計（円グラフ）</div>' +
+            '<div class="pie-chart-row">' +
+              svgHtml +
+              '<div class="pie-legend-list">' + legendItems.join("") + '</div>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
       function renderArchive() {
         document.querySelectorAll("#archiveGranularityTabs .period-btn").forEach(function (b) {
           b.classList.toggle("active", b.getAttribute("data-gran") === archiveGranularity);
@@ -3371,7 +3753,6 @@
               daily: 0,
               special: 0,
               advance: 0,
-              byMemo: {},
               byTag: {},
               items: []
             };
@@ -3387,11 +3768,14 @@
             g.ownTotal += amt;
           }
           var memoKey = String(item.memo || getDefaultMemoForSource(src)).trim();
-          g.byMemo[memoKey] = (g.byMemo[memoKey] || 0) + amt;
 
-          itemTags.forEach(function (tName) {
-            g.byTag[tName] = (g.byTag[tName] || 0) + amt;
-          });
+          if (itemTags.length > 0) {
+            itemTags.forEach(function (tName) {
+              g.byTag[tName] = (g.byTag[tName] || 0) + amt;
+            });
+          } else {
+            g.byTag["タグなし"] = (g.byTag["タグなし"] || 0) + amt;
+          }
 
           g.items.push({
             date: normalizeDateStr(item.date),
@@ -3408,38 +3792,7 @@
 
         container.innerHTML = sortedKeys.map(function (k) {
           var g = groupsMap[k];
-          var memoEntries = Object.keys(g.byMemo).sort(function (m1, m2) {
-            return g.byMemo[m2] - g.byMemo[m1];
-          });
-
-          var memoHtml = memoEntries.map(function (mName) {
-            return (
-              '<div class="memo-summary-row">' +
-                '<span>' + esc(mName) + '</span>' +
-                '<span>' + yen(g.byMemo[mName]) + '</span>' +
-              '</div>'
-            );
-          }).join("");
-
-          var tagEntries = Object.keys(g.byTag).sort(function (t1, t2) {
-            return g.byTag[t2] - g.byTag[t1];
-          });
-
-          var tagSummaryHtml = tagEntries.length > 0
-            ? (
-                '<div style="font-size:12px;font-weight:800;color:var(--ink-sub);margin-top:6px;margin-bottom:4px;">タグ別集計</div>' +
-                '<div class="memo-summary-list">' +
-                  tagEntries.map(function (tName) {
-                    return (
-                      '<div class="memo-summary-row">' +
-                        '<span>#' + esc(tName) + '</span>' +
-                        '<span>' + yen(g.byTag[tName]) + '</span>' +
-                      '</div>'
-                    );
-                  }).join("") +
-                '</div>'
-              )
-            : '';
+          var pieHtml = buildTagPieChartHtml(g.byTag);
 
           var detailHtml = g.items.map(function (it) {
             var inlineTags = (it.tags || []).map(function (t) {
@@ -3473,9 +3826,7 @@
                   '<div class="breakdown-val" style="color:#0369A1;">' + yen(g.advance) + '</div>' +
                 '</div>' +
               '</div>' +
-              '<div style="font-size:12px;font-weight:800;color:var(--ink-sub);margin-bottom:4px;">項目（メモ）別内訳</div>' +
-              '<div class="memo-summary-list">' + memoHtml + '</div>' +
-              tagSummaryHtml +
+              pieHtml +
               '<div style="font-size:12px;font-weight:800;color:var(--ink-sub);margin-top:8px;margin-bottom:2px;">明細（' + g.items.length + '件）</div>' +
               detailHtml +
             '</div>'
@@ -3497,10 +3848,18 @@
 
       function loadDraftForMonth(ym) {
         var closings = state.monthlyClosings || {};
-        if (closings[ym] && closings[ym].fixedActual) {
-          draftActualFixed = Object.assign(cloneObj(state.fixed), closings[ym].fixedActual);
+        if (closings[ym] && Array.isArray(closings[ym].fixedActualList) && closings[ym].fixedActualList.length > 0) {
+          draftActualFixedList = normalizeFixedItems(closings[ym].fixedActualList, closings[ym].fixedActual);
+        } else if (closings[ym] && closings[ym].fixedActual) {
+          draftActualFixedList = state.fixedItems.map(function (it) {
+            return {
+              id: it.id,
+              label: it.label,
+              amount: closings[ym].fixedActual[it.id] != null ? (Number(closings[ym].fixedActual[it.id]) || 0) : it.amount
+            };
+          });
         } else {
-          draftActualFixed = cloneObj(state.fixed);
+          draftActualFixedList = cloneObj(state.fixedItems);
         }
       }
 
@@ -3515,11 +3874,25 @@
           return '<option value="' + o.ym + '"' + (o.ym === selectedClosingMonth ? ' selected' : '') + '>' + o.label + confirmedMark + '</option>';
         }).join("");
 
-        FIXED_KEYS.forEach(function (k) {
-          var inp = document.querySelector('[data-actual-fixed="' + k + '"]');
-          if (inp) {
-            inp.value = draftActualFixed[k] != null ? draftActualFixed[k] : 0;
-          }
+        var gridEl = document.getElementById("actualFixedFieldsGrid");
+        gridEl.innerHTML = draftActualFixedList.map(function (it) {
+          return (
+            '<div class="field-row">' +
+              '<span class="field-label">' + esc(it.label) + '（実績）</span>' +
+              '<input type="number" class="small-num-input" data-actual-fixed-id="' + esc(it.id) + '" value="' + esc(it.amount) + '" />' +
+            '</div>'
+          );
+        }).join("");
+
+        gridEl.querySelectorAll("[data-actual-fixed-id]").forEach(function (inp) {
+          inp.addEventListener("input", function () {
+            var id = inp.getAttribute("data-actual-fixed-id");
+            var val = Number(inp.value) || 0;
+            draftActualFixedList = draftActualFixedList.map(function (it) {
+              return String(it.id) === String(id) ? Object.assign({}, it, { amount: val }) : it;
+            });
+            updateClosingPreview();
+          });
         });
 
         updateClosingPreview();
@@ -3528,7 +3901,7 @@
 
       function updateClosingPreview() {
         var income = Number(state.income) || 300000;
-        var actualFixedSum = sumFixedObj(draftActualFixed);
+        var actualFixedSum = sumFixedList(draftActualFixedList);
         var dailyTotal = getMonthlyDailyBudget();
         var specialMonthly = Number(state.specialMonthly) || 0;
         var netSavings = income - actualFixedSum - dailyTotal - specialMonthly;
@@ -3555,7 +3928,7 @@
         runDailySheetExportIfNeeded(false);
         flushPendingWeekNotice();
         var ym = selectedClosingMonth || getCurrentYm();
-        var actualFixedCopy = cloneObj(draftActualFixed);
+        var actualFixedCopy = cloneObj(draftActualFixedList);
         var newSavings = getMonthlyRingSavings(actualFixedCopy);
         var closings = state.monthlyClosings || {};
         var prev = closings[ym];
@@ -3565,8 +3938,9 @@
         state.ringBase = (Number(state.ringBase) || 0) + delta;
         closings[ym] = {
           month: ym,
-          fixedActual: actualFixedCopy,
-          fixedTotal: sumFixedObj(actualFixedCopy),
+          fixedActualList: actualFixedCopy,
+          fixedActual: fixedItemsToMap(actualFixedCopy),
+          fixedTotal: sumFixedList(actualFixedCopy),
           savingsAmount: newSavings,
           confirmedAt: new Date().toISOString()
         };
@@ -3600,14 +3974,21 @@
 
         listEl.innerHTML = keys.map(function (ym) {
           var item = closings[ym];
-          var parts = FIXED_KEYS.map(function (k) {
-            return FIXED_LABELS[k] + " " + yen(item.fixedActual && item.fixedActual[k] != null ? item.fixedActual[k] : 0);
-          }).join(" / ");
+          var parts = [];
+          if (Array.isArray(item.fixedActualList) && item.fixedActualList.length > 0) {
+            parts = item.fixedActualList.map(function (it) {
+              return it.label + " " + yen(it.amount);
+            });
+          } else if (item.fixedActual) {
+            parts = Object.keys(item.fixedActual).map(function (k) {
+              return k + " " + yen(item.fixedActual[k]);
+            });
+          }
           return (
             '<div class="closing-item">' +
               '<div>' +
                 '<div style="font-weight:900;">' + esc(ym) + '（固定費実績合計：' + yen(item.fixedTotal) + '）</div>' +
-                '<div style="font-size:12px;color:var(--ink-sub);">' + esc(parts) + '</div>' +
+                '<div style="font-size:12px;color:var(--ink-sub);">' + esc(parts.join(" / ")) + '</div>' +
               '</div>' +
               '<strong style="font-size:16px;color:#6D28D9;white-space:nowrap;">' + yen(item.savingsAmount) + '</strong>' +
             '</div>'
@@ -3773,9 +4154,12 @@
       }
 
       function syncSettingInputs() {
-        document.querySelectorAll("[data-fixed]").forEach(function (inp) {
-          var key = inp.getAttribute("data-fixed");
-          inp.value = state.fixed[key] != null ? state.fixed[key] : 0;
+        renderFixedItemsList();
+        BORROW_KEYS.forEach(function (k) {
+          var inp = document.querySelector('[data-borrow="' + k + '"]');
+          if (inp) {
+            inp.value = state.borrow[k] != null ? state.borrow[k] : 0;
+          }
         });
         document.getElementById("incomeInput").value = state.income;
         document.getElementById("dailyBudgetInput").value = state.dailyBudget;
@@ -3785,10 +4169,7 @@
       }
 
       function onSettingInput() {
-        document.querySelectorAll("[data-fixed]").forEach(function (inp) {
-          var key = inp.getAttribute("data-fixed");
-          state.fixed[key] = Number(inp.value) || 0;
-        });
+        state.fixed = fixedItemsToMap(state.fixedItems);
         state.income = Number(document.getElementById("incomeInput").value) || 0;
         state.dailyBudget = Number(document.getElementById("dailyBudgetInput").value) || 0;
         state.specialMonthly = Number(document.getElementById("specialMonthlyInput").value) || 0;
@@ -3809,6 +4190,18 @@
         }
       }
 
+      function onBorrowInput() {
+        BORROW_KEYS.forEach(function (k) {
+          var inp = document.querySelector('[data-borrow="' + k + '"]');
+          if (inp) {
+            state.borrow[k] = Number(inp.value) || 0;
+          }
+        });
+        hasUnsavedSettings = true;
+        saveLocal();
+        setSyncStatus("dirty", "未保存の変更あり");
+      }
+
       function updateSettingDisplays() {
         document.getElementById("fixedTotalDisplay").textContent = yen(getFixedTotal());
         document.getElementById("autoRingMonthlyText").textContent = yen(getMonthlyRingSavings()) + " / 月";
@@ -3823,6 +4216,7 @@
         renderEntryRows();
         renderHistory();
         renderSettingsTags();
+        renderFixedItemsList();
         updateSettingDisplays();
         if (document.getElementById("tab-archive").style.display !== "none") {
           renderArchive();
@@ -3908,6 +4302,15 @@
           addTagToCategory("advance", "newAdvanceTagInput");
         });
 
+        document.getElementById("addFixedItemBtn").addEventListener("click", addFixedItem);
+
+        BORROW_KEYS.forEach(function (k) {
+          var bInp = document.querySelector('[data-borrow="' + k + '"]');
+          if (bInp) {
+            bInp.addEventListener("input", onBorrowInput);
+          }
+        });
+
         document.getElementById("praisePopup").addEventListener("click", closePraisePopup);
         document.getElementById("praisePopupCard").addEventListener("click", function (ev) {
           ev.stopPropagation();
@@ -3921,21 +4324,10 @@
           renderMonthClosing();
         });
 
-        document.querySelectorAll("[data-actual-fixed]").forEach(function (inp) {
-          inp.addEventListener("input", function () {
-            var key = inp.getAttribute("data-actual-fixed");
-            draftActualFixed[key] = Number(inp.value) || 0;
-            updateClosingPreview();
-          });
-        });
-
         document.getElementById("confirmClosingBtn").addEventListener("click", confirmMonthClosing);
 
         document.getElementById("addWishBtn").addEventListener("click", addWishItem);
 
-        document.querySelectorAll("[data-fixed]").forEach(function (inp) {
-          inp.addEventListener("input", onSettingInput);
-        });
         ["incomeInput", "dailyBudgetInput", "specialMonthlyInput", "ringBaseInput"].forEach(function (id) {
           document.getElementById(id).addEventListener("input", onSettingInput);
         });
@@ -3948,7 +4340,7 @@
             img: "chara-happy.jpg",
             animClass: "anim-bounce",
             badge: "設定を保存！",
-            msg: "設定・タグ内容をスプレッドシートに同期しました！",
+            msg: "設定・タグ・欲しいモノをスプレッドシートに同期しました！",
             sub: "今月の特別費タンク残高：" + yen(getCurrentSpecialTankBalance(state, getCurrentYm())) + " / リング貯金：" + yen(state.ringBase)
           });
         });
@@ -3962,10 +4354,12 @@
           state.monthlyClosings = keepClosings;
           state.wishlist = keepWishlist;
           entryRows = [{ amount: "", memo: "", source: "daily", tags: [] }];
+          historyVisibleCount = 30;
+          editingFixedId = null;
           resetSpecialTankForCurrentMonth(state);
           var weekSync = syncWeeklyBalanceToTank(state);
           pendingWeekNotice = weekSync.pendingNotice;
-          draftActualFixed = cloneObj(state.fixed);
+          draftActualFixedList = cloneObj(state.fixedItems);
           syncSettingInputs();
           renderAll();
           syncStateToSheetNow();

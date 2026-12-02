@@ -3,82 +3,78 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>POP家計簿</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <meta name="theme-color" content="#FFF8EE" />
+  <title>家計簿</title>
+  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="app-container">
     <header class="app-header">
-      <h1 class="app-title">
-        <span>POP家計簿</span>
-        <span class="title-pill">BUDGET</span>
-      </h1>
+      <h1 class="app-title">家計簿 <span class="title-pill">POP</span></h1>
       <div class="header-right">
-        <div class="date-badge" id="todayDisplay">----/--/--</div>
-        <div class="sync-pill" id="syncStatusPill">同期待機中</div>
+        <span class="sync-pill" id="syncStatusPill">ローカル保存</span>
+        <div class="date-badge" id="todayDisplay"></div>
       </div>
     </header>
 
     <nav class="main-tabs" id="mainTabsNav">
       <button type="button" class="main-tab-btn active" data-tab="dashboard">ホーム</button>
-      <button type="button" class="main-tab-btn" data-tab="archive">過去履歴</button>
-      <button type="button" class="main-tab-btn" data-tab="cardcheck">カード照合</button>
-      <button type="button" class="main-tab-btn" data-tab="wishlist">欲しいもの</button>
-      <button type="button" class="main-tab-btn" data-tab="settings">設定</button>
+      <button type="button" class="main-tab-btn" data-tab="archive">過去ログ</button>
+      <button type="button" class="main-tab-btn" data-tab="cardcheck">月次確定</button>
+      <button type="button" class="main-tab-btn" data-tab="wishlist">欲しい物</button>
+      <button type="button" class="main-tab-btn" data-tab="settings">全体設定</button>
     </nav>
 
     <section id="tab-dashboard">
       <div class="progress-dual-grid">
         <div class="progress-graphic-card special-theme">
           <div class="progress-top-row">
-            <span class="progress-title">今月の特別費消化</span>
-            <span class="progress-pct-badge" id="specialGaugePctBadge">0%</span>
+            <span class="progress-title">月間の特別費タンクの進捗</span>
+            <span class="progress-pct-badge" id="monthlySpecialPctBadge">0%</span>
           </div>
           <div class="progress-sub-row">
-            <span id="specialGaugeSubText">使用 ¥0 / 予算 ¥0</span>
-            <span id="specialGaugeDaysText"></span>
+            <span id="monthlySpecialPeriodText"></span>
+            <span id="monthlySpecialBudgetText"></span>
           </div>
           <div class="graphic-bar-track">
-            <div class="graphic-bar-fill special-fill" id="specialGaugeFill" style="width: 0%;"></div>
+            <div class="graphic-bar-fill special-fill" id="monthlySpecialBar" style="width: 0%;"></div>
           </div>
           <div class="progress-foot-row">
-            <span style="color:var(--ink-sub);">今月タンク残高</span>
-            <span id="specialGaugeRemainText">¥0</span>
+            <span id="monthlySpecialSpentText">使用：¥0</span>
+            <span class="remain-pill" id="monthlySpecialRemainPill">残り ¥0</span>
           </div>
         </div>
 
         <div class="progress-graphic-card weekly-theme">
           <div class="progress-top-row">
-            <span class="progress-title">今週の日常ペース</span>
-            <span class="progress-pct-badge" id="weeklyGaugePctBadge">0%</span>
+            <span class="progress-title">週間の日常予算の進捗</span>
+            <span class="progress-pct-badge" id="weeklyDailyPctBadge">0%</span>
           </div>
           <div class="progress-sub-row">
-            <span id="weeklyGaugeSubText">使用 ¥0 / 週枠 ¥0</span>
-            <span id="weeklyGaugePaceText">経過ペース 0%</span>
+            <span id="weeklyDailyPeriodText"></span>
+            <span id="weeklyDailyBudgetText"></span>
           </div>
           <div class="graphic-bar-track">
-            <div class="graphic-bar-fill weekly-fill" id="weeklyGaugeFill" style="width: 0%;"></div>
+            <div class="graphic-bar-fill weekly-fill" id="weeklyDailyBar" style="width: 0%;"></div>
           </div>
           <div class="progress-foot-row">
-            <span style="color:var(--ink-sub);">今週の残り枠</span>
-            <span id="weeklyGaugeRemainText">¥0</span>
+            <span id="weeklyDailySpentText">使用：¥0</span>
+            <span class="remain-pill" id="weeklyDailyRemainPill">残り ¥0</span>
           </div>
         </div>
       </div>
 
       <div class="stock-grid">
         <div class="stock-card stock-tank">
-          <div class="stock-label">特別費タンク残高</div>
-          <div class="stock-value" id="tankBalanceDisplay">¥0</div>
-          <div class="stock-sub" id="tankSubDisplay">毎月+¥15,000繰越（日曜判定）</div>
+          <div class="stock-label" id="specialTankCardLabel">特別費タンク残高</div>
+          <div class="stock-value" id="specialTankVal">¥40,000</div>
+          <div class="stock-sub" id="specialTankSub">月初に ¥40,000 リセット</div>
         </div>
         <div class="stock-card stock-ring">
-          <div class="stock-label">結婚指輪 貯金ペース</div>
-          <div class="stock-value" id="ringBalanceDisplay">¥0</div>
-          <div class="stock-sub" id="ringSubDisplay">確定貯金の累計</div>
+          <div class="stock-label">リング貯金</div>
+          <div class="stock-value" id="ringSavingsVal">¥180,000</div>
+          <div class="stock-sub" id="ringSavingsSub">基本設定 +¥57,240 / 月</div>
         </div>
       </div>
 
@@ -86,51 +82,38 @@
         <div class="period-header">
           <div class="period-tabs" id="periodTabs">
             <button type="button" class="period-btn active" data-period="today">今日</button>
-            <button type="button" class="period-btn" data-period="week">今週</button>
-            <button type="button" class="period-btn" data-period="month">今月</button>
+            <button type="button" class="period-btn" data-period="week">週間</button>
+            <button type="button" class="period-btn" data-period="month">月間</button>
           </div>
-          <div class="nav-group">
-            <button type="button" class="nav-btn" id="prevPeriodBtn">◀ 前へ</button>
-            <button type="button" class="nav-btn" id="nextPeriodBtn" disabled>次へ ▶</button>
+          <div class="nav-group" id="offsetNav">
+            <button type="button" class="nav-btn" id="prevPeriodBtn">← 前へ</button>
+            <button type="button" class="nav-btn" id="nextPeriodBtn">次へ →</button>
           </div>
         </div>
-
-        <div class="period-range-label" id="periodRangeLabel">----/--/--</div>
-
+        <div class="period-range-label" id="periodRangeLabel"></div>
         <div class="gauge-track">
-          <div class="gauge-fill" id="periodGaugeFill" style="width: 0%;"></div>
+          <div class="gauge-fill" id="periodGauge" style="width: 0%;"></div>
         </div>
-
         <div class="report-stats">
-          <div>日常支出 <span id="periodSpentText">¥0</span> / <span id="periodBudgetText">¥0</span></div>
-          <div class="remain-pill" id="periodRemainPill">残り ¥0</div>
+          <span id="periodSpentText">日常支出：¥0</span>
+          <span class="remain-pill" id="periodRemainPill">残り ¥1,500</span>
         </div>
-
-        <div class="period-advance-note" id="periodAdvanceNote" style="display:none;">
-          <span>立替経費（日常予算外）</span>
-          <span id="periodAdvanceText">¥0</span>
-        </div>
-
-        <div id="periodSpecialSection" class="month-special-block" style="display:none;"></div>
-        <div id="periodExtraContent"></div>
+        <div class="period-advance-note" id="periodAdvanceNote" style="display:none;"></div>
+        <div class="month-special-block" id="monthSpecialSection" style="display:none;"></div>
+        <div class="weekly-breakdown" id="weeklyBreakdownBox" style="display:none;"></div>
       </div>
 
       <div class="card">
-        <h2 class="card-heading">
-          <span>今日の支出をサクッと入力</span>
-        </h2>
+        <h2 class="card-heading"><span>支出を入力</span></h2>
         <div id="entryRowsContainer"></div>
         <div class="action-buttons">
-          <button type="button" class="add-row-btn" id="addRowBtn">＋ もう1件追加する</button>
-          <button type="button" class="submit-btn" id="submitExpensesBtn">まとめて記録する！</button>
+          <button type="button" class="add-row-btn" id="addRowBtn">＋ 支払いを追加（同時記録）</button>
+          <button type="button" class="submit-btn" id="submitExpensesBtn">支出を記録する</button>
         </div>
       </div>
 
       <div class="card">
-        <h2 class="card-heading">
-          <span>最近の履歴</span>
-          <span style="font-size:12px;color:var(--ink-sub);" id="historyCount">0件</span>
-        </h2>
+        <h2 class="card-heading"><span>最近の履歴</span><span id="historyCount" style="font-size:13px;color:var(--ink-sub);"></span></h2>
         <div id="historyList"></div>
         <div id="historyLoadMoreWrap"></div>
       </div>
@@ -138,104 +121,84 @@
 
     <section id="tab-archive" style="display:none;">
       <div class="card">
-        <div class="card-heading">
-          <span>過去履歴アーカイブ</span>
+        <div class="period-header">
+          <h2 class="card-heading" style="margin:0;"><span>過去ログ・期間別集計</span></h2>
           <div class="period-tabs" id="archiveGranularityTabs">
-            <button type="button" class="period-btn active" data-gran="month">月ごと</button>
-            <button type="button" class="period-btn" data-gran="week">週ごと</button>
+            <button type="button" class="period-btn active" data-gran="month">月</button>
+            <button type="button" class="period-btn" data-gran="week">週</button>
+            <button type="button" class="period-btn" data-gran="day">日</button>
           </div>
         </div>
-        <p style="font-size:12px;color:var(--ink-sub);margin:0 0 12px 0;font-weight:700;">
-          日常支出・特別費・立替経費と、タグごとの円グラフ内訳をまとめて振り返れます。
+        <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
+          日常／特別費タンク／立替経費、支払い方法別内訳、タグ別集計（立替除外）の円グラフを確認できます。
         </p>
-        <div id="archiveContainer"></div>
+        <div id="archiveListContainer"></div>
       </div>
     </section>
 
     <section id="tab-cardcheck" style="display:none;">
       <div class="card">
-        <div class="card-heading">
-          <span>月次カード明細照合 ＆ 貯金確定</span>
+        <div class="period-header">
+          <h2 class="card-heading" style="margin:0;"><span>固定費実績の入力・貯金確定</span></h2>
           <select id="closingMonthSelect" class="month-select"></select>
         </div>
-        <p style="font-size:12px;color:var(--ink-sub);margin:0 0 12px 0;font-weight:700;">
-          三井住友カード・PayPayのアプリ記録合計と、各固定費の実績を入力して、その月の実際の貯金額を確定します。
+        <p style="font-size:14px;color:var(--ink-sub);margin:0 0 14px;">
+          各固定費の当月実績を入力し、「この月の貯金を確定する」を押すと、確定した貯金額がリング貯金に反映されます（手取り月収 <strong id="closingIncomeLabel">¥300,000</strong> 基準）。項目の編集・追加もできます。
         </p>
 
-        <div class="breakdown-grid-3">
-          <div class="breakdown-box" style="background:#EFF6FF;">
-            <div class="breakdown-label">三井住友カード(アプリ)</div>
-            <div class="breakdown-val" id="smbcAppTotalText">¥0</div>
-          </div>
-          <div class="breakdown-box" style="background:#FFF1F2;">
-            <div class="breakdown-label">PayPay(アプリ)</div>
-            <div class="breakdown-val" id="paypayAppTotalText">¥0</div>
-          </div>
-          <div class="breakdown-box" style="background:#F8FAFC;">
-            <div class="breakdown-label">現金(アプリ)</div>
-            <div class="breakdown-val" id="cashAppTotalText">¥0</div>
-          </div>
-        </div>
-
-        <h3 style="font-size:14px;font-weight:900;margin:14px 0 8px;">固定費・引落の実績入力（編集・追加可）</h3>
-        <div class="field-grid" id="closingFixedList"></div>
+        <div class="field-grid" id="actualFixedFieldsGrid"></div>
 
         <div class="tag-manage-row" style="margin-top:10px;">
-          <input type="text" class="tag-add-input" id="newClosingFixedNameInput" placeholder="この月の臨時固定費を追加" />
-          <input type="number" class="small-num-input" id="newClosingFixedAmountInput" placeholder="金額" style="width:95px;" />
+          <input type="text" class="tag-add-input" id="newClosingFixedNameInput" placeholder="項目を追加（例：ジム、サブスク）" />
+          <input type="number" inputmode="numeric" class="tag-add-input" id="newClosingFixedAmountInput" placeholder="金額" style="max-width:110px;text-align:right;" />
           <button type="button" class="tag-add-btn" id="addClosingFixedBtn">追加</button>
         </div>
 
-        <div id="closingCalcSummaryBox" style="margin-top:12px;"></div>
+        <div class="summary-banner" style="margin-top:14px;">
+          <div class="summary-banner-title">この月に貯金に回せる確定見込み額</div>
+          <div class="summary-banner-val" id="closingSavingsPreviewText">¥0</div>
+          <div style="font-size:13px;font-weight:700;color:var(--ink-sub);margin-top:4px;" id="closingBreakdownText"></div>
+        </div>
 
-        <button type="button" class="confirm-closing-btn" id="confirmClosingBtn">
-          この月の貯金額を確定して累計に反映
-        </button>
+        <div class="judge-box judge-ok" id="closingStatusBox"></div>
+
+        <button type="button" class="confirm-closing-btn" id="confirmClosingBtn">この月の貯金を確定する</button>
       </div>
 
       <div class="card">
-        <h2 class="card-heading">確定済みの月次貯金履歴</h2>
-        <div id="confirmedClosingsList"></div>
+        <h2 class="card-heading"><span>月次確定ログ</span></h2>
+        <div id="closingHistoryList"></div>
       </div>
     </section>
 
     <section id="tab-wishlist" style="display:none;">
       <div class="card">
-        <h2 class="card-heading">欲しいものリスト</h2>
-        <p style="font-size:12px;color:var(--ink-sub);margin:0 0 12px 0;font-weight:700;">
-          特別費タンクの残高と照らし合わせながら、欲しいものをメモしておけます。
-        </p>
-        <div class="field-grid">
-          <div class="field-row">
-            <span class="field-label">品名</span>
-            <input type="text" class="memo-input" id="wishNameInput" placeholder="例：無印の収納ボックス" style="max-width:240px;font-size:14px;padding:7px 10px;" />
-          </div>
-          <div class="field-row">
-            <span class="field-label">価格（円）</span>
-            <input type="number" inputmode="numeric" class="small-num-input" id="wishPriceInput" placeholder="0" style="width:140px;" />
-          </div>
-          <div class="field-row">
-            <span class="field-label">URL（任意）</span>
-            <input type="url" class="memo-input" id="wishUrlInput" placeholder="https://..." style="max-width:240px;font-size:14px;padding:7px 10px;" />
-          </div>
+        <h2 class="card-heading"><span>欲しいモノリストを追加</span></h2>
+        <div class="big-input-group">
+          <label class="big-label">品名</label>
+          <input type="text" class="memo-input" id="wishNameInput" placeholder="例：スニーカー、本、ガジェット" />
         </div>
-        <button type="button" class="save-settings-btn" id="addWishBtn" style="margin-top:12px;">＋ リストに追加する</button>
+        <div class="big-input-group">
+          <label class="big-label">目安金額（円）</label>
+          <input type="number" inputmode="numeric" class="memo-input" id="wishPriceInput" placeholder="例：15000" min="0" />
+        </div>
+        <div class="big-input-group" style="margin-bottom:14px;">
+          <label class="big-label">リンクURL（https://...）</label>
+          <input type="url" class="memo-input" id="wishUrlInput" placeholder="https://example.com/item" />
+        </div>
+        <button type="button" class="save-settings-btn" id="addWishBtn" style="margin-top:0;">リストに追加する</button>
       </div>
 
       <div class="card">
-        <h2 class="card-heading">
-          <span>登録済みアイテム</span>
-          <span style="font-size:12px;color:var(--ink-sub);" id="wishlistTankHint">タンク残高: ¥0</span>
-        </h2>
-        <div id="wishlistContainer"></div>
+        <h2 class="card-heading"><span>欲しいモノ一覧</span><span id="wishCount" style="font-size:13px;color:var(--ink-sub);"></span></h2>
+        <div id="wishListContainer"></div>
       </div>
     </section>
 
     <section id="tab-settings" style="display:none;">
       <div class="card">
-        <h2 class="card-heading">月収と予算の全体配分</h2>
         <div class="flow-total-row">
-          <span class="flow-total-label">手取り月収（基準）</span>
+          <span class="flow-total-label">手取り月収の配分</span>
           <span class="flow-total-amount" id="flowIncomeText">¥300,000</span>
         </div>
         <div class="flow-bar" id="flowBar"></div>
@@ -243,72 +206,79 @@
       </div>
 
       <div class="card">
-        <h2 class="card-heading">区分ごとのタグ設定</h2>
-        <p style="font-size:12px;color:var(--ink-sub);margin:0 0 10px 0;font-weight:700;">
-          タグをタップすると削除できます。新しいタグは下の欄から追加できます。
+        <h2 class="card-heading"><span>タグ設定（日常・特別費タンク・立替経費）</span></h2>
+        <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
+          追加したタグはスプレッドシートにも同期されます。チップをクリックすると削除できます。
         </p>
 
         <div style="margin-bottom:14px;">
-          <div style="font-size:13px;font-weight:900;color:#0F766E;margin-bottom:6px;">日常予算のタグ</div>
+          <div class="big-label">日常タグ</div>
           <div class="tag-selector-wrap" id="settingsDailyTagsList"></div>
           <div class="tag-manage-row">
-            <input type="text" class="tag-add-input" id="newDailyTagInput" placeholder="日常タグを追加（例：日用品）" />
+            <input type="text" class="tag-add-input" id="newDailyTagInput" placeholder="例：あさごはん、おやつ" />
             <button type="button" class="tag-add-btn" id="addDailyTagBtn">追加</button>
           </div>
         </div>
 
         <div style="margin-bottom:14px;">
-          <div style="font-size:13px;font-weight:900;color:#BE123C;margin-bottom:6px;">特別費タンクのタグ</div>
+          <div class="big-label">特別費タンクタグ</div>
           <div class="tag-selector-wrap" id="settingsSpecialTagsList"></div>
           <div class="tag-manage-row">
-            <input type="text" class="tag-add-input" id="newSpecialTagInput" placeholder="特別費タグを追加（例：美容）" />
+            <input type="text" class="tag-add-input" id="newSpecialTagInput" placeholder="例：りょこう、プレゼント" />
             <button type="button" class="tag-add-btn" id="addSpecialTagBtn">追加</button>
           </div>
         </div>
 
         <div>
-          <div style="font-size:13px;font-weight:900;color:#0369A1;margin-bottom:6px;">立替経費のタグ</div>
+          <div class="big-label">立替経費タグ</div>
           <div class="tag-selector-wrap" id="settingsAdvanceTagsList"></div>
           <div class="tag-manage-row">
-            <input type="text" class="tag-add-input" id="newAdvanceTagInput" placeholder="立替タグを追加（例：会社経費）" />
+            <input type="text" class="tag-add-input" id="newAdvanceTagInput" placeholder="例：しゃいんりょこう、じむ" />
             <button type="button" class="tag-add-btn" id="addAdvanceTagBtn">追加</button>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <h2 class="card-heading">固定費の内訳（項目の追加・編集可）</h2>
+        <h2 class="card-heading"><span>固定費の内訳（項目の編集・追加・実数値入力）</span></h2>
         <div class="field-grid" id="fixedItemsList"></div>
         <div class="tag-manage-row" style="margin-top:10px;">
-          <input type="text" class="tag-add-input" id="newFixedItemNameInput" placeholder="新しい固定費名（例：ジム）" />
-          <input type="number" class="small-num-input" id="newFixedItemAmountInput" placeholder="金額" style="width:95px;" />
+          <input type="text" class="tag-add-input" id="newFixedItemNameInput" placeholder="新しい固定費項目名（例：ジム、NHK）" />
+          <input type="number" inputmode="numeric" class="tag-add-input" id="newFixedItemAmountInput" placeholder="金額" style="max-width:110px;text-align:right;" />
           <button type="button" class="tag-add-btn" id="addFixedItemBtn">追加</button>
         </div>
-        <div style="text-align:right;font-size:13px;font-weight:900;margin-top:8px;">
-          固定費 合計：<span id="fixedTotalDisplay">¥187,760</span>
+        <div style="margin-top:10px;font-size:15px;font-weight:900;text-align:right;">
+          固定費合計：<span id="fixedTotalDisplay">¥157,760</span>
         </div>
       </div>
 
       <div class="card">
-        <h2 class="card-heading">借入残高メモ（参考）</h2>
+        <h2 class="card-heading"><span>借り（MS / MB / PP / MO）</span></h2>
+        <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
+          手動入力メモ用（全体の集計・予算・貯金には反映されません）。
+        </p>
         <div class="field-grid">
           <div class="field-row">
-            <span class="field-label">三井住友カード リボ残高</span>
-            <input type="number" class="small-num-input" data-borrow="smbcRevo" />
+            <span class="field-label">MS</span>
+            <input type="number" class="small-num-input" data-borrow="MS" />
           </div>
           <div class="field-row">
-            <span class="field-label">三井住友カード 分割残高</span>
-            <input type="number" class="small-num-input" data-borrow="smbcInstallment" />
+            <span class="field-label">MB</span>
+            <input type="number" class="small-num-input" data-borrow="MB" />
           </div>
           <div class="field-row">
-            <span class="field-label">SMBCグループ系カードローン残高</span>
-            <input type="number" class="small-num-input" data-borrow="smbcCardLoan" />
+            <span class="field-label">PP</span>
+            <input type="number" class="small-num-input" data-borrow="PP" />
+          </div>
+          <div class="field-row">
+            <span class="field-label">MO</span>
+            <input type="number" class="small-num-input" data-borrow="MO" />
           </div>
         </div>
       </div>
 
       <div class="card">
-        <h2 class="card-heading">収入・予算・貯金ペース設定</h2>
+        <h2 class="card-heading"><span>収入・予算・リング貯金設定</span></h2>
         <div class="field-grid">
           <div class="field-row">
             <span class="field-label">手取り月収</span>
@@ -319,35 +289,35 @@
             <input type="number" class="small-num-input" id="dailyBudgetInput" />
           </div>
           <div class="field-row">
-            <span class="field-label">特別費タンク 月間積立</span>
+            <span class="field-label">毎月の特別費タンク（月初リセット定額）</span>
             <input type="number" class="small-num-input" id="specialMonthlyInput" />
           </div>
           <div class="field-row">
-            <span class="field-label">結婚指輪 初期貯金額（基準）</span>
+            <span class="field-label">リング貯金 基準残高</span>
             <input type="number" class="small-num-input" id="ringBaseInput" />
           </div>
         </div>
 
         <div class="summary-banner">
-          <div class="summary-banner-title">月間の理論上の貯金ペース（当月日数換算）</div>
-          <div class="summary-banner-val" id="autoRingMonthlyText">¥50,740 / 月</div>
+          <div class="summary-banner-title">毎月リング貯金に回る金額（基本設定ベース）</div>
+          <div class="summary-banner-val" id="autoRingMonthlyText">¥57,240 / 月</div>
         </div>
 
-        <button type="button" class="save-settings-btn" id="saveSettingsBtn">設定を保存する</button>
-        <button type="button" class="reset-btn" id="resetDefaultsBtn">設定を初期値に戻す</button>
+        <button type="button" class="save-settings-btn" id="saveSettingsBtn">変更を保存（スプレッドシートに同期）</button>
+        <button type="button" class="reset-btn" id="resetDefaultsBtn">初期設定に戻す</button>
       </div>
     </section>
   </div>
 
-  <div class="popup-backdrop" id="popupBackdrop">
+  <div class="popup-backdrop" id="popupBackdrop" role="dialog" aria-modal="true">
     <div class="popup-card" id="popupCard">
-      <div class="chara-wrap" id="charaWrap">
-        <img id="charaImg" class="chara-img" alt="応援キャラクター" />
+      <div class="chara-wrap anim-bounce" id="charaWrap">
+        <img src="" alt="応援キャラクター" class="chara-img" id="charaImg" />
       </div>
-      <div class="popup-badge" id="popupBadge">ナイス記録！</div>
-      <p class="popup-msg" id="popupMsg">その調子！</p>
-      <p class="popup-sub" id="popupSub">今日の残り予算：¥1,500</p>
-      <div class="popup-hint">タップで閉じる（自動で閉じます）</div>
+      <div class="popup-badge" id="popupBadge">記録完了！</div>
+      <p class="popup-msg" id="popupMsg">えらい！今日もちゃんと記録できたね！</p>
+      <p class="popup-sub" id="popupSub">日常予算の残り：¥1,500</p>
+      <div class="popup-hint">タップして閉じる</div>
     </div>
   </div>
 

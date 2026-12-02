@@ -23,6 +23,7 @@
       --purple: #A855F7;
       --purple-soft: #F3E8FF;
       --sky: #38BDF8;
+      --sky-soft: #E0F2FE;
       --border: #F1E7D8;
       --shadow-sm: 0 4px 14px rgba(31, 41, 55, 0.06);
       --shadow-lg: 0 18px 40px rgba(31, 41, 55, 0.18);
@@ -504,6 +505,22 @@
       color: #BE123C;
     }
 
+    .period-advance-note {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--sky-soft);
+      border: 1.5px solid #BAE6FD;
+      color: #0369A1;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .month-special-block {
       margin-top: 14px;
       padding-top: 12px;
@@ -694,21 +711,22 @@
 
     .source-toggle {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
       margin-bottom: 12px;
     }
 
     .source-btn {
-      padding: 12px 10px;
+      padding: 11px 6px;
       border-radius: 14px;
       border: 2px solid #E5E7EB;
       background: #FFFFFF;
-      font-size: 15px;
+      font-size: 13px;
       font-weight: 800;
       color: var(--ink-sub);
       cursor: pointer;
       transition: all 0.15s ease;
+      line-height: 1.25;
     }
 
     .source-btn.active-daily {
@@ -721,6 +739,12 @@
       background: var(--coral-soft);
       border-color: #FF6B6B;
       color: #BE123C;
+    }
+
+    .source-btn.active-advance {
+      background: var(--sky-soft);
+      border-color: #0EA5E9;
+      color: #0369A1;
     }
 
     .big-input-group {
@@ -893,6 +917,11 @@
     .tag-special {
       background: var(--coral-soft);
       color: #BE123C;
+    }
+
+    .tag-advance {
+      background: var(--sky-soft);
+      color: #0369A1;
     }
 
     .history-date {
@@ -1114,10 +1143,10 @@
       color: #0F766E;
     }
 
-    .breakdown-grid {
+    .breakdown-grid-3 {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
       margin-bottom: 10px;
     }
 
@@ -1125,8 +1154,8 @@
       background: #FFFFFF;
       border: 1.5px solid #E5E7EB;
       border-radius: 12px;
-      padding: 8px 10px;
-      font-size: 13px;
+      padding: 8px 8px;
+      font-size: 12px;
     }
 
     .breakdown-label {
@@ -1135,7 +1164,7 @@
     }
 
     .breakdown-val {
-      font-size: 16px;
+      font-size: 14px;
       font-weight: 900;
       margin-top: 2px;
     }
@@ -1381,6 +1410,7 @@
           <span id="periodSpentText">日常支出：¥0</span>
           <span class="remain-pill" id="periodRemainPill">残り ¥1,500</span>
         </div>
+        <div class="period-advance-note" id="periodAdvanceNote" style="display:none;"></div>
         <div class="month-special-block" id="monthSpecialSection" style="display:none;"></div>
         <div class="weekly-breakdown" id="weeklyBreakdownBox" style="display:none;"></div>
       </div>
@@ -1411,7 +1441,7 @@
           </div>
         </div>
         <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
-          月毎・週ごと・日毎の支出合計と、日常／特別費タンク・メモ（項目）ごとの内訳を確認できます。
+          日常／特別費タンク／立替経費（対象外メモ）と、メモ（項目）ごとの内訳を確認できます。
         </p>
         <div id="archiveListContainer"></div>
       </div>
@@ -1608,6 +1638,33 @@
         cardFixed: "カード固定費分"
       };
 
+      function normalizeSource(src) {
+        if (src === "special") return "special";
+        if (src === "advance") return "advance";
+        return "daily";
+      }
+
+      function getSourceLabel(src) {
+        var s = normalizeSource(src);
+        if (s === "special") return "特別費タンク";
+        if (s === "advance") return "立替経費";
+        return "日常";
+      }
+
+      function getSourceBadgeClass(src) {
+        var s = normalizeSource(src);
+        if (s === "special") return "tag-special";
+        if (s === "advance") return "tag-advance";
+        return "tag-daily";
+      }
+
+      function getDefaultMemoForSource(src) {
+        var s = normalizeSource(src);
+        if (s === "special") return "特別費";
+        if (s === "advance") return "立替経費";
+        return "日常支出";
+      }
+
       function getNowDate() {
         return new Date();
       }
@@ -1695,12 +1752,13 @@
       function normalizeExpenses(list) {
         if (!Array.isArray(list)) return [];
         return list.map(function (item, idx) {
+          var src = normalizeSource(item.source);
           return {
             id: String(item.id || ("exp_" + idx)),
             date: normalizeDateStr(item.date),
             amount: Number(item.amount) || 0,
-            memo: String(item.memo || (item.source === "special" ? "特別費" : "日常支出")),
-            source: item.source === "special" ? "special" : "daily"
+            memo: String(item.memo || getDefaultMemoForSource(src)),
+            source: src
           };
         });
       }
@@ -1815,7 +1873,7 @@
           var spent = (targetState.expenses || [])
             .filter(function (e) {
               var d = normalizeDateStr(e.date);
-              return e.source === "daily" && d >= monStr && d <= sunStr;
+              return normalizeSource(e.source) === "daily" && d >= monStr && d <= sunStr;
             })
             .reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
 
@@ -1964,7 +2022,7 @@
       function getCurrentSpecialTankBalance(targetState) {
         var s = targetState || state;
         var specialSpent = (s.expenses || [])
-          .filter(function (e) { return e.source === "special"; })
+          .filter(function (e) { return normalizeSource(e.source) === "special"; })
           .reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
         return (Number(s.specialBase) || 0) - specialSpent;
       }
@@ -2262,7 +2320,7 @@
         var specialSpent = (state.expenses || [])
           .filter(function (e) {
             var d = normalizeDateStr(e.date);
-            return e.source === "special" && d >= curMonth.start && d <= curMonth.end;
+            return normalizeSource(e.source) === "special" && d >= curMonth.start && d <= curMonth.end;
           })
           .reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
 
@@ -2285,7 +2343,7 @@
         var weeklyDailySpent = (state.expenses || [])
           .filter(function (e) {
             var d = normalizeDateStr(e.date);
-            return e.source === "daily" && d >= wStartStr && d <= wEndStr;
+            return normalizeSource(e.source) === "daily" && d >= wStartStr && d <= wEndStr;
           })
           .reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
 
@@ -2351,6 +2409,27 @@
         document.getElementById("ringSavingsSub").textContent = "基本設定 +" + yen(baseRingMonthly) + " / 月";
       }
 
+      function renderPeriodAdvanceNote(win) {
+        var noteEl = document.getElementById("periodAdvanceNote");
+        var periodExpenses = (state.expenses || []).filter(function (e) {
+          var d = normalizeDateStr(e.date);
+          return d >= win.start && d <= win.end;
+        });
+        var advanceItems = periodExpenses.filter(function (e) { return normalizeSource(e.source) === "advance"; });
+        var advanceTotal = advanceItems.reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
+
+        if (advanceTotal <= 0) {
+          noteEl.style.display = "none";
+          noteEl.innerHTML = "";
+          return;
+        }
+
+        noteEl.style.display = "flex";
+        noteEl.innerHTML =
+          '<span>立替経費メモ（収入割合・予算対象外）：<strong>' + yen(advanceTotal) + '</strong>（' + advanceItems.length + '件）</span>' +
+          '<span>返金予定メモ</span>';
+      }
+
       function renderMonthSpecialAndCalendar(win) {
         var block = document.getElementById("monthSpecialSection");
         if (state.periodType !== "month" || !win.monthDt) {
@@ -2368,7 +2447,7 @@
         var specialTotal = 0;
 
         (state.expenses || []).forEach(function (e) {
-          if (e.source === "special") {
+          if (normalizeSource(e.source) === "special") {
             var d = normalizeDateStr(e.date);
             if (d >= win.start && d <= win.end) {
               var amt = Number(e.amount) || 0;
@@ -2387,7 +2466,7 @@
           : '<span class="remain-pill over">特別費 ' + yen(Math.abs(spRemain)) + ' オーバー</span>';
 
         var firstDayDt = new Date(y, m, 1);
-        var startPad = (firstDayDt.getDay() + 6) % 7; // 月曜始まり
+        var startPad = (firstDayDt.getDay() + 6) % 7;
         var daysInMonth = new Date(y, m + 1, 0).getDate();
         var todayStr = getTodayStr();
 
@@ -2450,7 +2529,7 @@
         var todayStr = getTodayStr();
         var spendByDate = {};
         (state.expenses || []).forEach(function (e) {
-          if (e.source === "daily") {
+          if (normalizeSource(e.source) === "daily") {
             var d = normalizeDateStr(e.date);
             if (d >= win.start && d <= win.end) {
               spendByDate[d] = (spendByDate[d] || 0) + (Number(e.amount) || 0);
@@ -2525,7 +2604,7 @@
         var dailySpent = (state.expenses || [])
           .filter(function (e) {
             var d = normalizeDateStr(e.date);
-            return e.source === "daily" && d >= win.start && d <= win.end;
+            return normalizeSource(e.source) === "daily" && d >= win.start && d <= win.end;
           })
           .reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
 
@@ -2543,6 +2622,7 @@
           pill.className = "remain-pill over";
         }
 
+        renderPeriodAdvanceNote(win);
         renderMonthSpecialAndCalendar(win);
         renderWeeklyBreakdown(win);
       }
@@ -2550,6 +2630,7 @@
       function renderEntryRows() {
         var container = document.getElementById("entryRowsContainer");
         container.innerHTML = entryRows.map(function (row, idx) {
+          var src = normalizeSource(row.source);
           return (
             '<div class="entry-row">' +
               '<div class="entry-row-top">' +
@@ -2559,8 +2640,9 @@
                   : '') +
               '</div>' +
               '<div class="source-toggle">' +
-                '<button type="button" class="source-btn ' + (row.source === "daily" ? "active-daily" : "") + '" data-row-idx="' + idx + '" data-source="daily">日常（' + yen(state.dailyBudget) + '枠）</button>' +
-                '<button type="button" class="source-btn ' + (row.source === "special" ? "active-special" : "") + '" data-row-idx="' + idx + '" data-source="special">特別費タンク</button>' +
+                '<button type="button" class="source-btn ' + (src === "daily" ? "active-daily" : "") + '" data-row-idx="' + idx + '" data-source="daily">日常（' + yen(state.dailyBudget) + '枠）</button>' +
+                '<button type="button" class="source-btn ' + (src === "special" ? "active-special" : "") + '" data-row-idx="' + idx + '" data-source="special">特別費タンク</button>' +
+                '<button type="button" class="source-btn ' + (src === "advance" ? "active-advance" : "") + '" data-row-idx="' + idx + '" data-source="advance">立替経費<span style="display:block;font-size:10px;opacity:0.85;">予算対象外</span></button>' +
               '</div>' +
               '<div class="big-input-group">' +
                 '<label class="big-label">金額（円）</label>' +
@@ -2568,7 +2650,7 @@
               '</div>' +
               '<div class="big-input-group" style="margin-bottom:0;">' +
                 '<label class="big-label">メモ</label>' +
-                '<input type="text" class="memo-input" placeholder="例：ランチ、カフェ、日用品" data-row-idx="' + idx + '" data-field="memo" value="' + esc(row.memo) + '" />' +
+                '<input type="text" class="memo-input" placeholder="例：ランチ、カフェ、立替メモ" data-row-idx="' + idx + '" data-field="memo" value="' + esc(row.memo) + '" />' +
               '</div>' +
             '</div>'
           );
@@ -2579,7 +2661,7 @@
             runDailySheetExportIfNeeded(false);
             flushPendingWeekNotice();
             var i = Number(btn.getAttribute("data-row-idx"));
-            var src = btn.getAttribute("data-source");
+            var src = normalizeSource(btn.getAttribute("data-source"));
             if (entryRows[i]) {
               entryRows[i].source = src;
               renderEntryRows();
@@ -2660,12 +2742,13 @@
 
         var todayStr = getTodayStr();
         var addedItems = validRows.map(function (r, i) {
+          var src = normalizeSource(r.source);
           return {
             id: "exp_" + Date.now() + "_" + i + "_" + Math.random().toString(36).slice(2, 6),
             date: todayStr,
             amount: Number(r.amount),
-            memo: (r.memo || "").trim() || (r.source === "special" ? "特別費" : "日常支出"),
-            source: r.source
+            memo: (r.memo || "").trim() || getDefaultMemoForSource(src),
+            source: src
           };
         });
 
@@ -2684,14 +2767,23 @@
         renderAll();
 
         var todayDailyTotal = (state.expenses || [])
-          .filter(function (e) { return normalizeDateStr(e.date) === todayStr && e.source === "daily"; })
+          .filter(function (e) { return normalizeDateStr(e.date) === todayStr && normalizeSource(e.source) === "daily"; })
           .reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
 
-        var hasSpecial = addedItems.some(function (x) { return x.source === "special"; });
+        var allAdvance = addedItems.every(function (x) { return normalizeSource(x.source) === "advance"; });
+        var hasSpecial = addedItems.some(function (x) { return normalizeSource(x.source) === "special"; });
         var totalAdded = addedItems.reduce(function (a, b) { return a + b.amount; }, 0);
         var isOverDaily = todayDailyTotal > (Number(state.dailyBudget) || 0);
 
-        if (isOverDaily && !hasSpecial) {
+        if (allAdvance) {
+          showPraisePopup({
+            img: "chara-cheer.jpg",
+            animClass: "anim-cheer",
+            badge: "立替経費メモ保存！",
+            msg: "立替経費としてログに残しました！",
+            sub: "記録：" + yen(totalAdded) + "（収入割合・日常/特別費タンクには含めません）"
+          });
+        } else if (isOverDaily && !hasSpecial) {
           showPraisePopup({
             img: "chara-support.jpg",
             animClass: "anim-support",
@@ -2756,9 +2848,9 @@
           return;
         }
 
-        var nextSource = sourceEl && sourceEl.value === "special" ? "special" : "daily";
+        var nextSource = normalizeSource(sourceEl ? sourceEl.value : "daily");
         var nextDate = normalizeDateStr(dateEl ? dateEl.value : getTodayStr());
-        var nextMemo = (memoEl ? memoEl.value : "").trim() || (nextSource === "special" ? "特別費" : "日常支出");
+        var nextMemo = (memoEl ? memoEl.value : "").trim() || getDefaultMemoForSource(nextSource);
 
         var updatedItem = null;
         state.expenses = (state.expenses || []).map(function (e) {
@@ -2798,7 +2890,7 @@
         }
 
         list.innerHTML = expenses.slice(0, 30).map(function (item) {
-          var isSpecial = item.source === "special";
+          var src = normalizeSource(item.source);
           var cleanDate = normalizeDateStr(item.date);
           var safeId = esc(item.id);
 
@@ -2809,8 +2901,9 @@
                   '<div class="edit-row-grid">' +
                     '<input type="date" class="edit-input" id="edit-date-' + safeId + '" value="' + esc(cleanDate) + '" />' +
                     '<select class="edit-input" id="edit-source-' + safeId + '">' +
-                      '<option value="daily"' + (!isSpecial ? ' selected' : '') + '>日常</option>' +
-                      '<option value="special"' + (isSpecial ? ' selected' : '') + '>特別費タンク</option>' +
+                      '<option value="daily"' + (src === "daily" ? ' selected' : '') + '>日常</option>' +
+                      '<option value="special"' + (src === "special" ? ' selected' : '') + '>特別費タンク</option>' +
+                      '<option value="advance"' + (src === "advance" ? ' selected' : '') + '>立替経費</option>' +
                     '</select>' +
                   '</div>' +
                   '<div class="edit-row-grid">' +
@@ -2830,7 +2923,7 @@
             '<div class="history-item">' +
               '<div class="history-main">' +
                 '<div class="history-top">' +
-                  '<span class="tag-pill ' + (isSpecial ? "tag-special" : "tag-daily") + '">' + (isSpecial ? "特別費タンク" : "日常") + '</span>' +
+                  '<span class="tag-pill ' + getSourceBadgeClass(src) + '">' + getSourceLabel(src) + '</span>' +
                   '<span class="history-date">' + esc(cleanDate) + '</span>' +
                 '</div>' +
                 '<div class="history-memo">' + esc(item.memo) + '</div>' +
@@ -2916,32 +3009,37 @@
         var groupsMap = {};
         expenses.forEach(function (item) {
           var amt = Number(item.amount) || 0;
+          var src = normalizeSource(item.source);
           var info = getGroupKeyAndLabel(item.date, archiveGranularity);
           if (!groupsMap[info.key]) {
             groupsMap[info.key] = {
               key: info.key,
               label: info.label,
-              total: 0,
+              ownTotal: 0,
               daily: 0,
               special: 0,
+              advance: 0,
               byMemo: {},
               items: []
             };
           }
           var g = groupsMap[info.key];
-          g.total += amt;
-          if (item.source === "special") {
+          if (src === "advance") {
+            g.advance += amt;
+          } else if (src === "special") {
             g.special += amt;
+            g.ownTotal += amt;
           } else {
             g.daily += amt;
+            g.ownTotal += amt;
           }
-          var memoKey = String(item.memo || (item.source === "special" ? "特別費" : "日常支出")).trim();
+          var memoKey = String(item.memo || getDefaultMemoForSource(src)).trim();
           g.byMemo[memoKey] = (g.byMemo[memoKey] || 0) + amt;
           g.items.push({
             date: normalizeDateStr(item.date),
             memo: memoKey,
             amount: amt,
-            source: item.source
+            source: src
           });
         });
 
@@ -2965,10 +3063,9 @@
           }).join("");
 
           var detailHtml = g.items.map(function (it) {
-            var isSp = it.source === "special";
             return (
               '<div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:4px 0;color:#4B5563;">' +
-                '<span><span class="tag-pill ' + (isSp ? "tag-special" : "tag-daily") + '" style="margin-right:6px;">' + (isSp ? "特別費" : "日常") + '</span>' + esc(it.date) + ' ・ ' + esc(it.memo) + '</span>' +
+                '<span><span class="tag-pill ' + getSourceBadgeClass(it.source) + '" style="margin-right:6px;">' + getSourceLabel(it.source) + '</span>' + esc(it.date) + ' ・ ' + esc(it.memo) + '</span>' +
                 '<strong style="color:#1F2937;">' + yen(it.amount) + '</strong>' +
               '</div>'
             );
@@ -2978,9 +3075,9 @@
             '<div class="group-card">' +
               '<div class="group-header">' +
                 '<span class="group-title">' + esc(g.label) + '</span>' +
-                '<span class="group-total">合計 ' + yen(g.total) + '</span>' +
+                '<span class="group-total">支出計 ' + yen(g.ownTotal) + (g.advance > 0 ? ' <span style="font-size:12px;color:#0369A1;">（立替 ' + yen(g.advance) + '）</span>' : '') + '</span>' +
               '</div>' +
-              '<div class="breakdown-grid">' +
+              '<div class="breakdown-grid-3">' +
                 '<div class="breakdown-box">' +
                   '<div class="breakdown-label">日常支出</div>' +
                   '<div class="breakdown-val" style="color:#0F766E;">' + yen(g.daily) + '</div>' +
@@ -2988,6 +3085,10 @@
                 '<div class="breakdown-box">' +
                   '<div class="breakdown-label">特別費タンク</div>' +
                   '<div class="breakdown-val" style="color:#BE123C;">' + yen(g.special) + '</div>' +
+                '</div>' +
+                '<div class="breakdown-box">' +
+                  '<div class="breakdown-label">立替経費</div>' +
+                  '<div class="breakdown-val" style="color:#0369A1;">' + yen(g.advance) + '</div>' +
                 '</div>' +
               '</div>' +
               '<div style="font-size:12px;font-weight:800;color:var(--ink-sub);margin-bottom:4px;">項目（メモ）別内訳</div>' +

@@ -2,31 +2,33 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>家計簿アプリ</title>
-  <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#FF9F1C" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#FFF8EE" />
+  <title>家計簿</title>
+  <link rel="manifest" href="manifest.json" />
   <style>
     :root {
-      --bg-cream: #FFFDF7;
-      --bg-sun: #FFF3D6;
-      --surface: #FFFFFF;
-      --ink: #1F2937;
+      --bg-cream: #FFFDF9;
+      --card-bg: #FFFFFF;
+      --ink-main: #1F2937;
       --ink-sub: #6B7280;
-      --line: #E5E7EB;
-
-      --pop-yellow: #FFD166;
-      --pop-orange: #FF8C42;
-      --pop-coral: #FF5E62;
-      --pop-mint: #14B8A6;
-      --pop-sky: #38BDF8;
-      --pop-purple: #A855F7;
-
-      --shadow-card: 0 10px 25px rgba(31, 41, 55, 0.08);
-      --shadow-btn: 0 5px 0 rgba(31, 41, 55, 0.16);
-      --radius-xl: 24px;
-      --radius-lg: 18px;
-      --radius-md: 14px;
+      --mint: #14B8A6;
+      --mint-soft: #CCFBF1;
+      --coral: #FF6B6B;
+      --coral-soft: #FFE4E6;
+      --orange: #FB923C;
+      --orange-soft: #FFEDD5;
+      --yellow: #FACC15;
+      --yellow-soft: #FEF9C3;
+      --purple: #A855F7;
+      --purple-soft: #F3E8FF;
+      --sky: #38BDF8;
+      --sky-soft: #E0F2FE;
+      --border: #F1E7D8;
+      --shadow-sm: 0 4px 14px rgba(31, 41, 55, 0.06);
+      --shadow-lg: 0 18px 40px rgba(31, 41, 55, 0.18);
+      --radius-lg: 22px;
+      --radius-md: 16px;
     }
 
     * {
@@ -36,202 +38,230 @@
 
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Maru Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
-      color: var(--ink);
-      background:
-        radial-gradient(circle at 10% 8%, #FFE8A3 0%, transparent 28%),
-        radial-gradient(circle at 92% 14%, #FFD6E0 0%, transparent 26%),
-        radial-gradient(circle at 80% 88%, #CCFBF1 0%, transparent 30%),
-        var(--bg-cream);
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background: linear-gradient(180deg, #FFF7EB 0%, #FFFDF9 45%, #F4FCFA 100%);
+      color: var(--ink-main);
+      font-size: 16px;
+      line-height: 1.5;
       min-height: 100vh;
-      padding: 18px 14px 96px;
     }
 
-    .app {
-      max-width: 700px;
+    .app-container {
+      max-width: 540px;
       margin: 0 auto;
+      padding: 14px 14px 104px;
     }
 
-    .top-header {
+    .app-header {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      gap: 12px;
+      justify-content: space-between;
+      background: var(--card-bg);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px 18px;
+      box-shadow: var(--shadow-sm);
       margin-bottom: 14px;
+      gap: 8px;
       flex-wrap: wrap;
     }
 
-    .brand-title {
-      margin: 0;
-      font-size: 25px;
+    .app-title {
+      font-size: 24px;
       font-weight: 900;
       letter-spacing: -0.02em;
+      margin: 0;
       display: flex;
       align-items: center;
       gap: 8px;
     }
 
-    .brand-pill {
-      background: var(--pop-yellow);
-      color: var(--ink);
+    .title-pill {
       font-size: 12px;
       font-weight: 800;
-      padding: 4px 10px;
+      background: linear-gradient(135deg, #FF6B6B, #FB923C);
+      color: #fff;
+      padding: 3px 10px;
       border-radius: 999px;
-      border: 2px solid var(--ink);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .sync-pill {
       font-size: 12px;
       font-weight: 800;
-      padding: 6px 12px;
+      padding: 5px 10px;
       border-radius: 999px;
-      background: #ECFDF5;
-      color: #065F46;
-      border: 1.5px solid #A7F3D0;
+      background: var(--mint-soft);
+      color: #0F766E;
     }
 
     .sync-pill.syncing {
-      background: #FFFBEB;
-      color: #92400E;
-      border-color: #FDE68A;
+      background: var(--yellow-soft);
+      color: #854D0E;
     }
 
     .sync-pill.dirty {
-      background: #FEF3C7;
+      background: var(--orange-soft);
       color: #9A3412;
-      border-color: #F59E0B;
     }
 
     .sync-pill.error {
-      background: #FEF2F2;
-      color: #991B1B;
-      border-color: #FECACA;
+      background: var(--coral-soft);
+      color: #BE123C;
+    }
+
+    .date-badge {
+      font-size: 13px;
+      font-weight: 700;
+      background: var(--yellow-soft);
+      color: #854D0E;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1.5px solid #FDE047;
     }
 
     .main-tabs {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
-      gap: 6px;
-      background: rgba(255, 255, 255, 0.85);
-      padding: 6px;
-      border-radius: 20px;
-      border: 2px solid var(--ink);
-      box-shadow: var(--shadow-btn);
-      margin-bottom: 16px;
+      gap: 5px;
+      margin-bottom: 14px;
     }
 
     .main-tab-btn {
-      border: none;
-      background: transparent;
-      border-radius: 14px;
-      padding: 10px 4px;
-      font-size: 13px;
-      font-weight: 900;
+      background: var(--card-bg);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 3px;
+      font-size: 12px;
+      font-weight: 800;
       color: var(--ink-sub);
       cursor: pointer;
-      transition: transform 0.12s ease, background 0.15s ease;
+      transition: all 0.18s ease;
+      box-shadow: var(--shadow-sm);
+      line-height: 1.25;
     }
 
     .main-tab-btn.active {
-      background: var(--pop-yellow);
-      color: var(--ink);
-      box-shadow: 0 3px 0 var(--ink);
+      background: linear-gradient(135deg, #14B8A6, #0EA5E9);
+      border-color: transparent;
+      color: #FFFFFF;
       transform: translateY(-1px);
+      box-shadow: 0 8px 18px rgba(20, 184, 166, 0.28);
     }
 
     .card {
-      background: var(--surface);
-      border: 2px solid var(--ink);
-      border-radius: var(--radius-xl);
-      padding: 18px;
-      box-shadow: var(--shadow-card);
-      margin-bottom: 16px;
+      background: var(--card-bg);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-sm);
     }
 
     .card-heading {
-      margin: 0 0 12px;
       font-size: 17px;
       font-weight: 900;
+      margin: 0 0 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+    }
+
+    .progress-dual-grid {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .progress-graphic-card {
+      background: var(--card-bg);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 15px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .progress-graphic-card.special-theme {
+      background: linear-gradient(160deg, #FFFFFF 0%, #FFF5F5 100%);
+      border-color: #FECDD3;
+    }
+
+    .progress-graphic-card.weekly-theme {
+      background: linear-gradient(160deg, #FFFFFF 0%, #F0FDFA 100%);
+      border-color: #CCFBF1;
+    }
+
+    .progress-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
       flex-wrap: wrap;
     }
 
-    .graphic-pair-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
-    .graphic-box {
-      background: #FFFDF7;
-      border: 2px solid var(--ink);
-      border-radius: 18px;
-      padding: 14px;
-    }
-
-    .graphic-box-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 6px;
-    }
-
-    .graphic-box-title {
-      font-size: 14px;
+    .progress-title {
+      font-size: 15px;
       font-weight: 900;
-      color: var(--ink);
+      color: var(--ink-main);
     }
 
     .progress-pct-badge {
       font-size: 12px;
       font-weight: 900;
-      padding: 2px 8px;
+      padding: 3px 10px;
       border-radius: 999px;
-      border: 1.5px solid var(--ink);
-      background: #FEF3C7;
-      color: var(--ink);
-      white-space: nowrap;
+      background: #F3F4F6;
+      color: #374151;
     }
 
     .progress-pct-badge.warn {
-      background: #FFEDD5;
-      color: #9A3412;
+      background: var(--yellow-soft);
+      color: #854D0E;
     }
 
     .progress-pct-badge.over {
-      background: #FEE2E2;
-      color: #991B1B;
+      background: var(--coral-soft);
+      color: #BE123C;
     }
 
-    .graphic-period-sub {
-      font-size: 11px;
-      font-weight: 800;
+    .progress-sub-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
       color: var(--ink-sub);
       margin-bottom: 8px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .graphic-bar-track {
-      height: 16px;
-      background: #F3F4F6;
+      position: relative;
+      height: 18px;
       border-radius: 999px;
-      border: 2px solid var(--ink);
+      background: #E5E7EB;
       overflow: hidden;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
     .graphic-bar-fill {
       height: 100%;
-      width: 0%;
+      border-radius: 999px;
       transition: width 0.35s ease;
     }
 
     .graphic-bar-fill.special-fill {
-      background: linear-gradient(90deg, #FB923C, #F43F5E);
+      background: linear-gradient(90deg, #FB923C, #FF6B6B);
     }
 
     .graphic-bar-fill.weekly-fill {
@@ -239,17 +269,16 @@
     }
 
     .graphic-bar-fill.over-fill {
-      background: linear-gradient(90deg, #F87171, #DC2626);
+      background: linear-gradient(90deg, #EF4444, #BE123C);
     }
 
-    .graphic-meta-row {
+    .progress-foot-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      font-weight: 800;
-      color: var(--ink);
+      font-size: 14px;
+      font-weight: 900;
+      gap: 8px;
       flex-wrap: wrap;
     }
 
@@ -261,23 +290,24 @@
     }
 
     .flow-total-label {
-      font-size: 13px;
-      font-weight: 800;
+      font-size: 14px;
+      font-weight: 700;
       color: var(--ink-sub);
     }
 
     .flow-total-amount {
-      font-size: 24px;
+      font-size: 22px;
       font-weight: 900;
+      color: var(--ink-main);
     }
 
     .flow-bar {
       display: flex;
-      height: 20px;
+      height: 18px;
       border-radius: 999px;
       overflow: hidden;
-      border: 2px solid var(--ink);
       background: #F3F4F6;
+      gap: 2px;
       margin-bottom: 12px;
     }
 
@@ -289,29 +319,31 @@
     .flow-legend {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 8px 14px;
-      font-size: 13px;
+      gap: 8px;
     }
 
     .legend-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      background: #FFFDF9;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 13px;
     }
 
     .legend-left {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       font-weight: 700;
     }
 
     .dot {
-      width: 12px;
-      height: 12px;
+      width: 11px;
+      height: 11px;
       border-radius: 50%;
-      border: 1.5px solid var(--ink);
       flex-shrink: 0;
     }
 
@@ -321,198 +353,211 @@
 
     .stock-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-bottom: 16px;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
     }
 
     .stock-card {
-      border: 2px solid var(--ink);
       border-radius: var(--radius-lg);
-      padding: 15px;
-      box-shadow: var(--shadow-btn);
+      padding: 16px 14px;
+      box-shadow: var(--shadow-sm);
+      border: 2px solid transparent;
     }
 
-    .stock-card.special {
-      background: linear-gradient(160deg, #FFF7ED 0%, #FFEDD5 100%);
+    .stock-tank {
+      background: linear-gradient(145deg, #FFF1F2, #FFE4E6);
+      border-color: #FECDD3;
     }
 
-    .stock-card.ring {
-      background: linear-gradient(160deg, #F5F3FF 0%, #EDE9FE 100%);
+    .stock-ring {
+      background: linear-gradient(145deg, #F3E8FF, #E0F2FE);
+      border-color: #DDD6FE;
     }
 
     .stock-label {
-      font-size: 13px;
-      font-weight: 900;
+      font-size: 14px;
+      font-weight: 800;
       margin-bottom: 4px;
     }
 
-    .stock-val {
-      font-size: 23px;
+    .stock-tank .stock-label { color: #BE123C; }
+    .stock-ring .stock-label { color: #6D28D9; }
+
+    .stock-value {
+      font-size: 24px;
       font-weight: 900;
-      margin-bottom: 4px;
+      line-height: 1.2;
+      margin-bottom: 6px;
     }
+
+    .stock-tank .stock-value { color: #9F1239; }
+    .stock-ring .stock-value { color: #4C1D95; }
 
     .stock-sub {
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
-      color: var(--ink-sub);
-      line-height: 1.4;
+      color: #4B5563;
     }
 
-    .period-tabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-
-    .period-btn {
-      border: 2px solid var(--ink);
-      background: #F9FAFB;
-      border-radius: 14px;
-      padding: 9px 6px;
-      font-size: 14px;
-      font-weight: 900;
-      cursor: pointer;
-    }
-
-    .period-btn.active {
-      background: var(--pop-mint);
-      color: #FFFFFF;
-      box-shadow: 0 3px 0 var(--ink);
-    }
-
-    .offset-nav {
+    .period-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       margin-bottom: 12px;
+      flex-wrap: wrap;
     }
 
-    .offset-btn {
-      border: 2px solid var(--ink);
-      background: #FFFFFF;
-      border-radius: 12px;
-      padding: 7px 12px;
-      font-size: 13px;
-      font-weight: 900;
+    .period-tabs {
+      display: flex;
+      background: #FFF6E8;
+      padding: 4px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+    }
+
+    .period-btn {
+      border: none;
+      background: transparent;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--ink-sub);
       cursor: pointer;
     }
 
-    .offset-btn:disabled {
-      opacity: 0.35;
+    .period-btn.active {
+      background: var(--orange);
+      color: #fff;
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nav-btn {
+      background: #FFFDF9;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 7px 11px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink-main);
+      cursor: pointer;
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.4;
       cursor: not-allowed;
     }
 
     .period-range-label {
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 800;
-      color: var(--ink-sub);
-      text-align: center;
+      color: var(--ink-main);
+      margin-bottom: 10px;
     }
 
     .gauge-track {
-      height: 18px;
-      background: #F3F4F6;
+      height: 16px;
       border-radius: 999px;
-      border: 2px solid var(--ink);
+      background: #F3F4F6;
       overflow: hidden;
       margin-bottom: 10px;
+      border: 1px solid #E5E7EB;
     }
 
     .gauge-fill {
       height: 100%;
-      background: linear-gradient(90deg, #14B8A6, #FF8C42);
-      width: 0%;
+      background: linear-gradient(90deg, #14B8A6, #FACC15, #FF6B6B);
       transition: width 0.35s ease;
     }
 
     .gauge-fill.special-gauge {
-      background: linear-gradient(90deg, #FB923C, #F43F5E);
+      background: linear-gradient(90deg, #FB923C, #FF6B6B);
     }
 
     .report-stats {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      font-size: 14px;
+      gap: 10px;
+      font-size: 15px;
       font-weight: 800;
+      flex-wrap: wrap;
     }
 
     .remain-pill {
-      padding: 5px 12px;
+      padding: 6px 12px;
       border-radius: 999px;
-      border: 2px solid var(--ink);
-      background: #CCFBF1;
-      color: #0F766E;
+      font-size: 13px;
       font-weight: 900;
+      background: var(--mint-soft);
+      color: #0F766E;
     }
 
     .remain-pill.over {
-      background: #FEE2E2;
-      color: #B91C1C;
+      background: var(--coral-soft);
+      color: #BE123C;
     }
 
-    .advance-note-bar {
+    .period-advance-note {
       margin-top: 10px;
-      padding: 9px 12px;
-      border-radius: 14px;
-      background: #F0F9FF;
-      border: 1.5px dashed #38BDF8;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--sky-soft);
+      border: 1.5px solid #BAE6FD;
+      color: #0369A1;
+      font-size: 12px;
+      font-weight: 800;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      font-size: 12px;
-      font-weight: 800;
-      color: #0369A1;
       flex-wrap: wrap;
     }
 
-    .month-special-box {
+    .month-special-block {
       margin-top: 14px;
-      padding-top: 14px;
-      border-top: 2px dashed #E5E7EB;
+      padding-top: 12px;
+      border-top: 1.5px dashed #E5E7EB;
     }
 
     .special-cal-grid {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
-      gap: 5px;
+      gap: 4px;
       margin-top: 8px;
     }
 
     .special-cal-dow {
       text-align: center;
       font-size: 11px;
-      font-weight: 900;
+      font-weight: 800;
       color: var(--ink-sub);
       padding: 2px 0;
     }
 
     .special-cal-cell {
       min-height: 54px;
-      border: 1.5px solid #E5E7EB;
       border-radius: 10px;
-      background: #FAFAFA;
-      padding: 4px;
+      border: 1.5px solid #F3F4F6;
+      background: #FFFDF9;
+      padding: 4px 3px;
       display: flex;
       flex-direction: column;
+      align-items: center;
       justify-content: space-between;
     }
 
     .special-cal-cell.empty {
       background: transparent;
       border-color: transparent;
-    }
-
-    .special-cal-cell.is-today {
-      border-color: var(--ink);
-      box-shadow: inset 0 0 0 1px var(--ink);
+      min-height: 0;
     }
 
     .special-cal-cell.has-special {
@@ -520,9 +565,13 @@
       border-color: #FDA4AF;
     }
 
+    .special-cal-cell.is-today {
+      outline: 2px solid #14B8A6;
+    }
+
     .special-cal-day {
       font-size: 11px;
-      font-weight: 900;
+      font-weight: 800;
       color: var(--ink-sub);
       line-height: 1.1;
     }
@@ -532,6 +581,7 @@
       font-weight: 900;
       color: #BE123C;
       line-height: 1.15;
+      text-align: center;
       word-break: break-all;
     }
 
@@ -539,220 +589,250 @@
       font-size: 9px;
       font-weight: 700;
       color: #9F1239;
-      white-space: nowrap;
+      max-width: 100%;
       overflow: hidden;
       text-overflow: ellipsis;
+      white-space: nowrap;
+      line-height: 1.1;
     }
 
-    .weekly-breakdown-box {
+    .weekly-breakdown {
       margin-top: 14px;
-      padding-top: 14px;
-      border-top: 2px dashed #E5E7EB;
+      padding-top: 12px;
+      border-top: 1.5px dashed #E5E7EB;
     }
 
     .weekly-breakdown-title {
-      font-size: 13px;
-      font-weight: 900;
-      color: var(--ink);
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink-sub);
       margin-bottom: 8px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
     }
 
     .week-day-row {
       display: grid;
-      grid-template-columns: 74px 1fr auto;
+      grid-template-columns: 66px 1fr 112px;
       align-items: center;
       gap: 8px;
-      margin-bottom: 6px;
-      font-size: 12px;
-      font-weight: 800;
+      margin-bottom: 7px;
+      font-size: 13px;
+    }
+
+    .week-day-row:last-child {
+      margin-bottom: 0;
     }
 
     .week-day-label {
-      color: var(--ink);
+      font-weight: 800;
+      color: var(--ink-main);
       white-space: nowrap;
     }
 
     .week-day-label.is-today {
       color: #0F766E;
-      text-decoration: underline;
     }
 
     .week-day-bar-wrap {
       height: 12px;
-      background: #F3F4F6;
       border-radius: 999px;
-      border: 1.5px solid var(--ink);
+      background: #F3F4F6;
       overflow: hidden;
+      border: 1px solid #E5E7EB;
     }
 
     .week-day-bar-fill {
       height: 100%;
-      background: #14B8A6;
-      width: 0%;
-      transition: width 0.25s ease;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #14B8A6, #38BDF8);
+      transition: width 0.3s ease;
     }
 
     .week-day-bar-fill.is-over {
-      background: #FF5E62;
+      background: linear-gradient(90deg, #FB923C, #FF6B6B);
     }
 
     .week-day-right {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      white-space: nowrap;
+      text-align: right;
       font-weight: 900;
+      white-space: nowrap;
     }
 
     .week-day-diff {
       font-size: 11px;
-      padding: 1px 6px;
-      border-radius: 999px;
-      font-weight: 900;
+      font-weight: 800;
+      margin-left: 4px;
     }
 
     .week-day-diff.plus {
-      background: #CCFBF1;
       color: #0F766E;
     }
 
     .week-day-diff.minus {
-      background: #FEE2E2;
-      color: #B91C1C;
+      color: #BE123C;
     }
 
     .entry-row {
-      background: #FFFDF7;
-      border: 2px solid var(--ink);
-      border-radius: 18px;
+      background: #FFFDF9;
+      border: 2px solid #FDE68A;
+      border-radius: var(--radius-md);
       padding: 14px;
       margin-bottom: 12px;
     }
 
     .entry-row-top {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
       margin-bottom: 10px;
     }
 
     .row-badge {
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 900;
-      background: var(--pop-yellow);
-      padding: 3px 10px;
+      background: var(--yellow-soft);
+      color: #854D0E;
+      padding: 4px 10px;
       border-radius: 999px;
-      border: 1.5px solid var(--ink);
     }
 
     .remove-row-btn {
-      border: 1.5px solid var(--ink);
-      background: #FEE2E2;
-      color: #991B1B;
-      border-radius: 10px;
-      padding: 4px 10px;
-      font-size: 12px;
+      border: none;
+      background: var(--coral-soft);
+      color: #BE123C;
+      font-size: 13px;
       font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 10px;
       cursor: pointer;
     }
 
     .source-toggle {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      gap: 6px;
       margin-bottom: 12px;
     }
 
     .source-btn {
-      border: 2px solid var(--ink);
-      background: #FFFFFF;
+      padding: 11px 6px;
       border-radius: 14px;
-      padding: 10px 6px;
+      border: 2px solid #E5E7EB;
+      background: #FFFFFF;
       font-size: 13px;
-      font-weight: 900;
+      font-weight: 800;
+      color: var(--ink-sub);
       cursor: pointer;
+      transition: all 0.15s ease;
       line-height: 1.25;
     }
 
     .source-btn.active-daily {
-      background: #CCFBF1;
-      box-shadow: 0 3px 0 var(--ink);
+      background: var(--mint-soft);
+      border-color: #14B8A6;
+      color: #0F766E;
     }
 
     .source-btn.active-special {
-      background: #FFE4E6;
-      box-shadow: 0 3px 0 var(--ink);
+      background: var(--coral-soft);
+      border-color: #FF6B6B;
+      color: #BE123C;
     }
 
     .source-btn.active-advance {
-      background: #E0F2FE;
-      box-shadow: 0 3px 0 var(--ink);
+      background: var(--sky-soft);
+      border-color: #0EA5E9;
+      color: #0369A1;
     }
 
     .payment-toggle {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-top: 6px;
+      gap: 6px;
+      margin-top: 4px;
     }
 
     .payment-chip-btn {
-      border: 2px solid var(--ink);
-      background: #FFFFFF;
-      color: var(--ink);
+      padding: 9px 6px;
       border-radius: 12px;
-      padding: 8px 6px;
+      border: 2px solid #E5E7EB;
+      background: #FFFFFF;
       font-size: 13px;
       font-weight: 800;
+      color: var(--ink-sub);
       cursor: pointer;
-      transition: transform 0.08s ease, background 0.12s ease;
+      transition: all 0.15s ease;
+      line-height: 1.2;
     }
 
     .payment-chip-btn.selected {
-      background: var(--pop-yellow);
-      box-shadow: 0 2px 0 var(--ink);
+      background: var(--yellow-soft);
+      border-color: #FACC15;
+      color: #854D0E;
     }
 
     .tag-selector-wrap {
       display: flex;
       flex-wrap: wrap;
       gap: 7px;
-      margin-top: 6px;
+      margin-top: 4px;
     }
 
     .tag-chip-btn {
-      border: 2px solid var(--ink);
+      border: 2px solid #E5E7EB;
       background: #FFFFFF;
-      color: var(--ink);
-      border-radius: 999px;
-      padding: 6px 12px;
+      color: var(--ink-sub);
       font-size: 13px;
       font-weight: 800;
+      padding: 6px 12px;
+      border-radius: 999px;
       cursor: pointer;
-      transition: transform 0.08s ease, background 0.12s ease;
+      transition: all 0.15s ease;
+      line-height: 1.2;
     }
 
     .tag-chip-btn.selected-daily {
-      background: #14B8A6;
-      color: #FFFFFF;
-      box-shadow: 0 2px 0 var(--ink);
+      background: var(--mint-soft);
+      border-color: #14B8A6;
+      color: #0F766E;
     }
 
     .tag-chip-btn.selected-special {
-      background: #FF5E62;
-      color: #FFFFFF;
-      box-shadow: 0 2px 0 var(--ink);
+      background: var(--coral-soft);
+      border-color: #FF6B6B;
+      color: #BE123C;
     }
 
     .tag-chip-btn.selected-advance {
-      background: #0284C7;
-      color: #FFFFFF;
-      box-shadow: 0 2px 0 var(--ink);
+      background: var(--sky-soft);
+      border-color: #0EA5E9;
+      color: #0369A1;
+    }
+
+    .tag-badge-chip {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--purple-soft);
+      color: #6B21A8;
+      border: 1px solid #E9D5FF;
+    }
+
+    .payment-badge-chip {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--yellow-soft);
+      color: #854D0E;
+      border: 1px solid #FDE047;
     }
 
     .tag-manage-row {
@@ -763,25 +843,27 @@
 
     .tag-add-input {
       flex: 1;
-      border: 2px solid var(--ink);
+      height: 42px;
+      padding: 0 12px;
       border-radius: 12px;
-      padding: 9px 12px;
+      border: 2px solid #CBD5E1;
+      background: #FFFFFF;
       font-size: 14px;
       font-weight: 700;
-      background: #FFFFFF;
+      color: var(--ink-main);
       min-width: 0;
     }
 
     .tag-add-btn {
-      border: 2px solid var(--ink);
-      background: var(--pop-yellow);
-      color: var(--ink);
+      height: 42px;
+      padding: 0 16px;
       border-radius: 12px;
-      padding: 9px 14px;
-      font-size: 13px;
+      border: none;
+      background: linear-gradient(135deg, #14B8A6, #0EA5E9);
+      color: #FFFFFF;
+      font-size: 14px;
       font-weight: 900;
       cursor: pointer;
-      box-shadow: 0 3px 0 var(--ink);
       white-space: nowrap;
     }
 
@@ -791,86 +873,145 @@
 
     .big-label {
       display: block;
-      font-size: 13px;
-      font-weight: 900;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--ink-main);
       margin-bottom: 6px;
-      color: var(--ink);
     }
 
     .amount-input {
       width: 100%;
-      font-size: 28px;
+      height: 60px;
+      font-size: 26px;
       font-weight: 900;
-      padding: 12px 14px;
+      padding: 0 16px;
       border-radius: 16px;
-      border: 2px solid var(--ink);
+      border: 2.5px solid #38BDF8;
       background: #FFFFFF;
-      color: var(--ink);
+      color: var(--ink-main);
     }
 
     .memo-input {
       width: 100%;
-      font-size: 16px;
-      font-weight: 700;
-      padding: 12px 14px;
+      height: 52px;
+      font-size: 17px;
+      font-weight: 600;
+      padding: 0 16px;
       border-radius: 16px;
-      border: 2px solid var(--ink);
+      border: 2px solid #D1D5DB;
       background: #FFFFFF;
-      color: var(--ink);
+      color: var(--ink-main);
+    }
+
+    .amount-input:focus, .memo-input:focus, .small-num-input:focus, .edit-input:focus, .month-select:focus, .tag-add-input:focus {
+      outline: none;
+      border-color: var(--purple);
+      box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.15);
+    }
+
+    .action-buttons {
+      display: grid;
+      gap: 10px;
     }
 
     .add-row-btn {
       width: 100%;
-      border: 2px dashed var(--ink);
-      background: #FFFBEB;
-      color: var(--ink);
-      border-radius: 16px;
-      padding: 12px;
+      height: 48px;
+      border-radius: 14px;
+      border: 2px dashed #A855F7;
+      background: var(--purple-soft);
+      color: #6B21A8;
       font-size: 15px;
       font-weight: 900;
       cursor: pointer;
-      margin-bottom: 12px;
     }
 
     .submit-btn {
       width: 100%;
-      border: 2px solid var(--ink);
-      background: linear-gradient(90deg, #FF9F1C, #FF5E62);
-      color: #FFFFFF;
+      height: 58px;
       border-radius: 18px;
-      padding: 16px;
-      font-size: 18px;
+      border: none;
+      background: linear-gradient(135deg, #FF6B6B, #FB923C);
+      color: #FFFFFF;
+      font-size: 19px;
       font-weight: 900;
       cursor: pointer;
-      box-shadow: var(--shadow-btn);
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 10px 22px rgba(255, 107, 107, 0.32);
+      transition: transform 0.12s ease;
     }
 
     .submit-btn:active {
-      transform: translateY(3px);
-      box-shadow: 0 2px 0 rgba(31, 41, 55, 0.16);
+      transform: scale(0.98);
     }
 
-    .history-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+    .save-settings-btn {
+      width: 100%;
+      height: 54px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(135deg, #14B8A6, #0EA5E9);
+      color: #FFFFFF;
+      font-size: 17px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 18px rgba(20, 184, 166, 0.28);
+      margin-top: 14px;
     }
 
-    .history-item {
+    .confirm-closing-btn {
+      width: 100%;
+      height: 56px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(135deg, #A855F7, #EC4899);
+      color: #FFFFFF;
+      font-size: 17px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 10px 20px rgba(168, 85, 247, 0.28);
+      margin-top: 14px;
+    }
+
+    .month-select {
+      height: 42px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: #FFFDF9;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ink-main);
+    }
+
+    .closing-item {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      padding: 12px 14px;
-      border-radius: 16px;
-      border: 2px solid var(--ink);
-      background: #FFFFFF;
+      padding: 10px 12px;
+      background: #FFFDF9;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 0;
+      border-bottom: 1.5px solid #F3F4F6;
+    }
+
+    .history-item:last-child {
+      border-bottom: none;
     }
 
     .history-main {
-      min-width: 0;
       flex: 1;
+      min-width: 0;
     }
 
     .history-top {
@@ -878,52 +1019,42 @@
       align-items: center;
       gap: 6px;
       flex-wrap: wrap;
-      margin-bottom: 3px;
+      margin-bottom: 4px;
     }
 
     .tag-pill {
-      font-size: 11px;
-      font-weight: 900;
-      padding: 2px 8px;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 9px;
       border-radius: 999px;
-      border: 1.5px solid var(--ink);
     }
 
     .tag-daily {
-      background: #CCFBF1;
+      background: var(--mint-soft);
       color: #0F766E;
     }
 
     .tag-special {
-      background: #FFE4E6;
+      background: var(--coral-soft);
       color: #BE123C;
     }
 
     .tag-advance {
-      background: #E0F2FE;
+      background: var(--sky-soft);
       color: #0369A1;
     }
 
-    .tag-badge-chip {
-      font-size: 11px;
-      font-weight: 800;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: #F3F4F6;
-      color: #374151;
-      border: 1px solid #D1D5DB;
-    }
-
     .history-date {
-      font-size: 12px;
-      color: var(--ink-sub);
+      font-size: 13px;
       font-weight: 700;
+      color: var(--ink-sub);
     }
 
     .history-memo {
-      font-size: 15px;
-      font-weight: 800;
-      word-break: break-all;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink-main);
+      word-break: break-word;
     }
 
     .history-right {
@@ -937,46 +1068,48 @@
       font-size: 17px;
       font-weight: 900;
       white-space: nowrap;
+      margin-right: 2px;
     }
 
     .edit-btn {
-      border: 1.5px solid var(--ink);
-      background: #FEF3C7;
-      color: var(--ink);
-      border-radius: 10px;
-      padding: 5px 9px;
-      font-size: 12px;
+      border: none;
+      background: var(--sky);
+      color: #FFFFFF;
+      font-size: 13px;
       font-weight: 800;
+      padding: 7px 10px;
+      border-radius: 10px;
       cursor: pointer;
     }
 
     .del-btn {
-      border: 1.5px solid var(--ink);
-      background: #FEE2E2;
-      color: #991B1B;
-      border-radius: 10px;
-      padding: 5px 9px;
-      font-size: 12px;
+      border: none;
+      background: #F3F4F6;
+      color: #4B5563;
+      font-size: 13px;
       font-weight: 800;
+      padding: 7px 10px;
+      border-radius: 10px;
       cursor: pointer;
     }
 
     .wish-link-btn {
       display: inline-block;
       text-decoration: none;
-      border: 1.5px solid var(--ink);
-      background: #E0F2FE;
-      color: #0369A1;
-      border-radius: 10px;
-      padding: 5px 9px;
+      background: var(--purple-soft);
+      color: #6B21A8;
+      border: 1.5px solid #D8B4FE;
       font-size: 12px;
       font-weight: 800;
+      padding: 6px 10px;
+      border-radius: 10px;
+      white-space: nowrap;
     }
 
     .edit-box {
       width: 100%;
-      background: #FFFDF7;
-      border: 1.5px dashed var(--ink);
+      background: #FFFBEB;
+      border: 2px solid #FDE68A;
       border-radius: 14px;
       padding: 10px;
     }
@@ -990,12 +1123,14 @@
 
     .edit-input {
       width: 100%;
-      border: 1.5px solid var(--ink);
+      height: 40px;
+      padding: 0 10px;
       border-radius: 10px;
-      padding: 7px 9px;
+      border: 1.5px solid #CBD5E1;
+      background: #FFFFFF;
       font-size: 14px;
       font-weight: 700;
-      background: #FFFFFF;
+      color: var(--ink-main);
     }
 
     .edit-actions {
@@ -1006,169 +1141,61 @@
     }
 
     .edit-save-btn {
-      border: 1.5px solid var(--ink);
-      background: #14B8A6;
+      border: none;
+      background: var(--mint);
       color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 7px 14px;
       border-radius: 10px;
-      padding: 6px 12px;
-      font-size: 12px;
-      font-weight: 900;
       cursor: pointer;
     }
 
     .edit-cancel-btn {
-      border: 1.5px solid var(--ink);
-      background: #F3F4F6;
-      color: var(--ink);
+      border: 1.5px solid #D1D5DB;
+      background: #FFFFFF;
+      color: #4B5563;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 7px 12px;
       border-radius: 10px;
-      padding: 6px 12px;
-      font-size: 12px;
-      font-weight: 800;
       cursor: pointer;
-    }
-
-    .group-card {
-      border: 2px solid var(--ink);
-      border-radius: 18px;
-      padding: 14px;
-      margin-bottom: 12px;
-      background: #FFFDF7;
-    }
-
-    .group-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .group-title {
-      font-size: 16px;
-      font-weight: 900;
-    }
-
-    .group-total {
-      font-size: 16px;
-      font-weight: 900;
-      color: #0F766E;
-    }
-
-    .breakdown-grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-
-    .breakdown-box {
-      background: #FFFFFF;
-      border: 1.5px solid #E5E7EB;
-      border-radius: 12px;
-      padding: 8px 10px;
-    }
-
-    .breakdown-label {
-      font-size: 11px;
-      font-weight: 800;
-      color: var(--ink-sub);
-    }
-
-    .breakdown-val {
-      font-size: 14px;
-      font-weight: 900;
-    }
-
-    .payment-summary-box {
-      margin-top: 8px;
-      margin-bottom: 8px;
-      padding: 9px 11px;
-      border-radius: 12px;
-      background: #FFFFFF;
-      border: 1.5px solid #E5E7EB;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 14px;
-      font-size: 12px;
-      font-weight: 800;
-      color: var(--ink);
-    }
-
-    .pie-wrap-box {
-      margin-top: 10px;
-      margin-bottom: 8px;
-      padding: 10px;
-      border-radius: 14px;
-      background: #FFFFFF;
-      border: 1.5px solid #E5E7EB;
-    }
-
-    .pie-chart-row {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      flex-wrap: wrap;
-      margin-top: 6px;
-    }
-
-    .pie-legend-list {
-      flex: 1;
-      min-width: 170px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      font-size: 12px;
-      font-weight: 800;
-    }
-
-    .pie-legend-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .pie-legend-left {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
     }
 
     .field-grid {
       display: grid;
-      grid-template-columns: 1fr;
-      gap: 10px;
+      gap: 12px;
     }
 
     .field-row {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
       gap: 8px;
-      background: #FFFDF7;
-      padding: 10px 12px;
+      background: #FFFDF9;
+      border: 1.5px solid var(--border);
       border-radius: 14px;
-      border: 1.5px solid #E5E7EB;
+      padding: 10px 12px;
       flex-wrap: wrap;
     }
 
     .field-label {
-      font-size: 14px;
+      font-size: 15px;
       font-weight: 800;
+      color: var(--ink-main);
       flex: 1;
-      min-width: 120px;
+      min-width: 110px;
     }
 
     .small-num-input {
-      width: 132px;
+      width: 145px;
+      height: 44px;
+      font-size: 17px;
+      font-weight: 800;
       text-align: right;
-      font-size: 16px;
-      font-weight: 900;
-      padding: 8px 10px;
+      padding: 0 12px;
       border-radius: 12px;
-      border: 2px solid var(--ink);
+      border: 2px solid #CBD5E1;
       background: #FFFFFF;
     }
 
@@ -1179,446 +1206,495 @@
     }
 
     .fixed-mini-btn {
-      border: 1.5px solid var(--ink);
+      border: none;
       background: #F3F4F6;
-      color: var(--ink);
-      border-radius: 9px;
-      padding: 6px 8px;
+      color: #4B5563;
       font-size: 12px;
       font-weight: 800;
+      padding: 6px 8px;
+      border-radius: 9px;
       cursor: pointer;
     }
 
     .fixed-mini-btn.del {
-      background: #FEE2E2;
-      color: #991B1B;
+      background: var(--coral-soft);
+      color: #BE123C;
     }
 
-    .closing-result-card {
-      background: #F5F3FF;
-      border: 2px solid var(--ink);
-      border-radius: 18px;
-      padding: 14px;
-      margin-top: 12px;
-    }
-
-    .closing-big-val {
-      font-size: 24px;
-      font-weight: 900;
-      color: #5B21B6;
-      margin: 4px 0;
-    }
-
-    .judge-box {
-      border-radius: 16px;
-      padding: 12px 14px;
-      border: 2px solid var(--ink);
-      font-size: 14px;
-      font-weight: 800;
-      line-height: 1.5;
-      margin-top: 10px;
-    }
-
-    .judge-ok {
-      background: #ECFDF5;
-      color: #065F46;
-    }
-
-    .judge-ng {
-      background: #FEF2F2;
-      color: #991B1B;
-    }
-
-    .closing-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 12px;
+    .pie-wrap-box {
+      background: #FFFFFF;
+      border: 1.5px solid #F1E7D8;
       border-radius: 14px;
-      border: 1.5px solid var(--ink);
-      background: #FFFDF7;
+      padding: 12px;
       margin-bottom: 8px;
-      font-size: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .pie-chart-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      width: 100%;
+      flex-wrap: wrap;
+    }
+
+    .pie-legend-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 150px;
+      flex: 1;
+    }
+
+    .pie-legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      gap: 8px;
+    }
+
+    .pie-legend-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
     }
 
     .summary-banner {
       margin-top: 14px;
-      background: #F5F3FF;
-      border: 2px solid var(--ink);
-      border-radius: 16px;
-      padding: 12px 14px;
+      padding: 16px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #FEF9C3, #FFEDD5);
+      border: 2px solid #FACC15;
+    }
+
+    .summary-banner-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #854D0E;
+    }
+
+    .summary-banner-val {
+      font-size: 26px;
+      font-weight: 900;
+      color: #1F2937;
+    }
+
+    .judge-box {
+      padding: 16px;
+      border-radius: 18px;
+      margin-top: 14px;
+      font-weight: 800;
+    }
+
+    .judge-ok {
+      background: var(--mint-soft);
+      border: 2px solid #14B8A6;
+      color: #0F766E;
+    }
+
+    .judge-ng {
+      background: var(--coral-soft);
+      border: 2px solid #FF6B6B;
+      color: #BE123C;
+    }
+
+    .group-card {
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 12px;
+      background: #FFFDF9;
+    }
+
+    .group-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
+      margin-bottom: 10px;
       flex-wrap: wrap;
     }
 
-    .summary-banner-title {
-      font-size: 13px;
-      font-weight: 800;
-      color: #5B21B6;
-    }
-
-    .summary-banner-val {
-      font-size: 18px;
-      font-weight: 900;
-      color: #5B21B6;
-    }
-
-    .save-settings-btn {
-      width: 100%;
-      margin-top: 14px;
-      border: 2px solid var(--ink);
-      background: var(--pop-yellow);
-      color: var(--ink);
-      border-radius: 16px;
-      padding: 14px;
+    .group-title {
       font-size: 16px;
       font-weight: 900;
-      cursor: pointer;
-      box-shadow: var(--shadow-btn);
+      color: var(--ink-main);
     }
 
-    .reset-btn {
-      width: 100%;
-      margin-top: 10px;
-      border: 2px solid var(--ink);
-      background: #F3F4F6;
-      color: var(--ink);
-      border-radius: 16px;
-      padding: 12px;
+    .group-total {
+      font-size: 17px;
+      font-weight: 900;
+      color: #0F766E;
+    }
+
+    .breakdown-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .breakdown-box {
+      background: #FFFFFF;
+      border: 1.5px solid #E5E7EB;
+      border-radius: 12px;
+      padding: 8px 8px;
+      font-size: 12px;
+    }
+
+    .breakdown-label {
+      color: var(--ink-sub);
+      font-weight: 700;
+    }
+
+    .breakdown-val {
       font-size: 14px;
-      font-weight: 800;
-      cursor: pointer;
+      font-weight: 900;
+      margin-top: 2px;
+    }
+
+    .memo-summary-list {
+      background: #FFFFFF;
+      border: 1.5px solid #F1E7D8;
+      border-radius: 12px;
+      padding: 8px 12px;
+      margin-bottom: 8px;
+    }
+
+    .memo-summary-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 0;
+      border-bottom: 1px dashed #F3F4F6;
+    }
+
+    .memo-summary-row:last-child {
+      border-bottom: none;
     }
 
     .popup-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(31, 41, 55, 0.45);
-      display: none;
+      background: rgba(31, 41, 55, 0.35);
+      backdrop-filter: blur(3px);
+      display: flex;
       align-items: center;
       justify-content: center;
       padding: 20px;
       z-index: 999;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
     }
 
     .popup-backdrop.show {
-      display: flex;
+      opacity: 1;
+      pointer-events: auto;
     }
 
     .popup-card {
       width: 100%;
-      max-width: 360px;
-      background: #FFFFFF;
-      border: 3px solid var(--ink);
+      max-width: 380px;
+      background: linear-gradient(160deg, #FFFFFF 0%, #FFF8EE 55%, #F0FDFA 100%);
+      border: 3px solid #FACC15;
       border-radius: 28px;
-      padding: 22px 20px;
+      padding: 24px 20px;
       text-align: center;
-      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.25);
-      animation: popIn 0.28s cubic-bezier(0.2, 1.3, 0.4, 1);
+      box-shadow: var(--shadow-lg);
+      transform: scale(0.75) translateY(20px);
+      transition: transform 0.3s cubic-bezier(0.22, 1.4, 0.36, 1);
     }
 
-    @keyframes popIn {
-      0% { transform: scale(0.75) translateY(16px); opacity: 0; }
-      100% { transform: scale(1) translateY(0); opacity: 1; }
+    .popup-backdrop.show .popup-card {
+      transform: scale(1) translateY(0);
     }
 
     .chara-wrap {
-      width: 138px;
-      height: 138px;
+      width: 144px;
+      height: 144px;
       margin: 0 auto 12px;
-      border-radius: 28px;
-      border: 2.5px solid var(--ink);
-      background: #FFF8E7;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 3px solid #FF9EBB;
+      box-shadow: 0 8px 20px rgba(255, 107, 107, 0.2);
       display: flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      box-shadow: 0 6px 0 var(--ink);
+      position: relative;
     }
 
     .chara-img {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      display: block;
     }
 
-    .anim-bounce {
-      animation: charaBounce 1.1s ease-in-out infinite;
-    }
-
-    .anim-celebrate {
-      animation: charaCelebrate 0.9s ease-in-out infinite;
-    }
-
-    .anim-cheer {
-      animation: charaCheer 1.2s ease-in-out infinite;
-    }
-
-    .anim-support {
-      animation: charaSupport 1.6s ease-in-out infinite;
-    }
+    .anim-bounce { animation: charaBounce 0.9s ease-in-out infinite; }
+    .anim-cheer { animation: charaCheer 0.75s ease-in-out infinite; }
+    .anim-celebrate { animation: charaCelebrate 0.85s ease-in-out infinite; }
+    .anim-support { animation: charaSupport 1.2s ease-in-out infinite; }
 
     @keyframes charaBounce {
       0%, 100% { transform: translateY(0) scale(1); }
-      50% { transform: translateY(-7px) scale(1.04); }
-    }
-
-    @keyframes charaCelebrate {
-      0%, 100% { transform: rotate(0deg) scale(1); }
-      25% { transform: rotate(-6deg) scale(1.06); }
-      75% { transform: rotate(6deg) scale(1.06); }
+      50% { transform: translateY(-9px) scale(1.05); }
     }
 
     @keyframes charaCheer {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.07) translateY(-4px); }
+      0%, 100% { transform: rotate(-4deg) scale(1); }
+      50% { transform: rotate(5deg) scale(1.07); }
+    }
+
+    @keyframes charaCelebrate {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      30% { transform: scale(1.08) rotate(-5deg); }
+      70% { transform: scale(1.08) rotate(5deg); }
     }
 
     @keyframes charaSupport {
-      0%, 100% { transform: rotate(0deg); }
-      50% { transform: rotate(3deg) translateY(-2px); }
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
     }
 
     .popup-badge {
       display: inline-block;
-      background: var(--pop-yellow);
-      border: 2px solid var(--ink);
-      border-radius: 999px;
-      padding: 4px 12px;
-      font-size: 12px;
+      background: linear-gradient(135deg, #A855F7, #EC4899);
+      color: #FFFFFF;
+      font-size: 13px;
       font-weight: 900;
-      margin-bottom: 8px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      margin-bottom: 10px;
     }
 
     .popup-msg {
-      margin: 0 0 6px;
-      font-size: 19px;
+      font-size: 20px;
       font-weight: 900;
-      line-height: 1.4;
+      color: var(--ink-main);
+      line-height: 1.45;
+      margin: 0 0 8px;
     }
 
     .popup-sub {
-      margin: 0 0 14px;
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 700;
       color: var(--ink-sub);
+      margin: 0 0 14px;
     }
 
     .popup-hint {
       font-size: 12px;
-      font-weight: 800;
-      color: var(--ink-sub);
+      font-weight: 700;
+      color: #9CA3AF;
     }
 
-    @media (max-width: 560px) {
-      .graphic-pair-grid { grid-template-columns: 1fr; }
-      .stock-grid { grid-template-columns: 1fr; }
-      .breakdown-grid-3 { grid-template-columns: 1fr; }
-      .main-tab-btn { font-size: 12px; padding: 9px 2px; }
-      .edit-row-grid { grid-template-columns: 1fr; }
-      .special-cal-cell { min-height: 46px; }
+    .reset-btn {
+      margin-top: 10px;
+      width: 100%;
+      height: 44px;
+      border-radius: 12px;
+      border: 1.5px solid #E5E7EB;
+      background: #F9FAFB;
+      color: #4B5563;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
     }
   </style>
 </head>
 <body>
-  <div class="app">
-    <div class="top-header">
-      <h1 class="brand-title">
-        <span>家計簿</span>
-        <span class="brand-pill" id="todayDisplay">2026-12-02（水）</span>
-      </h1>
-      <span class="sync-pill" id="syncStatusPill">シート同期済</span>
-    </div>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 class="app-title">家計簿 <span class="title-pill">POP</span></h1>
+      <div class="header-right">
+        <span class="sync-pill" id="syncStatusPill">ローカル保存</span>
+        <div class="date-badge" id="todayDisplay"></div>
+      </div>
+    </header>
 
-    <nav class="main-tabs" aria-label="メインメニュー">
-      <button type="button" class="main-tab-btn active" data-tab="dashboard">記録・残高</button>
+    <nav class="main-tabs" id="mainTabsNav">
+      <button type="button" class="main-tab-btn active" data-tab="dashboard">ホーム</button>
       <button type="button" class="main-tab-btn" data-tab="archive">過去ログ</button>
       <button type="button" class="main-tab-btn" data-tab="cardcheck">月次確定</button>
-      <button type="button" class="main-tab-btn" data-tab="wishlist">欲しいモノ</button>
+      <button type="button" class="main-tab-btn" data-tab="wishlist">欲しい物</button>
       <button type="button" class="main-tab-btn" data-tab="settings">全体設定</button>
     </nav>
 
     <section id="tab-dashboard">
-      <div class="card">
-        <h2 class="card-heading"><span>予算の消化状況（今月特別費・今週日常）</span></h2>
-        <div class="graphic-pair-grid">
-          <div class="graphic-box">
-            <div class="graphic-box-top">
-              <span class="graphic-box-title">今月の特別費タンク</span>
-              <span class="progress-pct-badge" id="monthlySpecialPctBadge">0%</span>
-            </div>
-            <div class="graphic-period-sub" id="monthlySpecialPeriodText">2026年12月（12-01〜12-31）</div>
-            <div class="graphic-bar-track">
-              <div class="graphic-bar-fill special-fill" id="monthlySpecialBar"></div>
-            </div>
-            <div class="graphic-meta-row">
-              <span id="monthlySpecialBudgetText">月間特別費タンク：¥40,000</span>
-              <span id="monthlySpecialSpentText">使用：¥0</span>
-            </div>
-            <div style="margin-top:8px;">
-              <span class="remain-pill" id="monthlySpecialRemainPill">残り ¥40,000</span>
-            </div>
+      <div class="progress-dual-grid">
+        <div class="progress-graphic-card special-theme">
+          <div class="progress-top-row">
+            <span class="progress-title">月間の特別費タンクの進捗</span>
+            <span class="progress-pct-badge" id="monthlySpecialPctBadge">0%</span>
           </div>
+          <div class="progress-sub-row">
+            <span id="monthlySpecialPeriodText"></span>
+            <span id="monthlySpecialBudgetText"></span>
+          </div>
+          <div class="graphic-bar-track">
+            <div class="graphic-bar-fill special-fill" id="monthlySpecialBar" style="width: 0%;"></div>
+          </div>
+          <div class="progress-foot-row">
+            <span id="monthlySpecialSpentText">使用：¥0</span>
+            <span class="remain-pill" id="monthlySpecialRemainPill">残り ¥0</span>
+          </div>
+        </div>
 
-          <div class="graphic-box">
-            <div class="graphic-box-top">
-              <span class="graphic-box-title">今週の日常予算</span>
-              <span class="progress-pct-badge" id="weeklyDailyPctBadge">0%</span>
-            </div>
-            <div class="graphic-period-sub" id="weeklyDailyPeriodText">今週（月〜日：11-30〜12-06）</div>
-            <div class="graphic-bar-track">
-              <div class="graphic-bar-fill weekly-fill" id="weeklyDailyBar"></div>
-            </div>
-            <div class="graphic-meta-row">
-              <span id="weeklyDailyBudgetText">週間日常予算：¥10,500</span>
-              <span id="weeklyDailySpentText">使用：¥0</span>
-            </div>
-            <div style="margin-top:8px;">
-              <span class="remain-pill" id="weeklyDailyRemainPill">残り ¥10,500</span>
-            </div>
+        <div class="progress-graphic-card weekly-theme">
+          <div class="progress-top-row">
+            <span class="progress-title">週間の日常予算の進捗</span>
+            <span class="progress-pct-badge" id="weeklyDailyPctBadge">0%</span>
+          </div>
+          <div class="progress-sub-row">
+            <span id="weeklyDailyPeriodText"></span>
+            <span id="weeklyDailyBudgetText"></span>
+          </div>
+          <div class="graphic-bar-track">
+            <div class="graphic-bar-fill weekly-fill" id="weeklyDailyBar" style="width: 0%;"></div>
+          </div>
+          <div class="progress-foot-row">
+            <span id="weeklyDailySpentText">使用：¥0</span>
+            <span class="remain-pill" id="weeklyDailyRemainPill">残り ¥0</span>
           </div>
         </div>
       </div>
 
       <div class="stock-grid">
-        <div class="stock-card special">
-          <div class="stock-label" id="specialTankCardLabel">12月 特別費タンク残高</div>
-          <div class="stock-val" id="specialTankVal">¥40,000</div>
-          <div class="stock-sub" id="specialTankSub">月初リセット（日曜週次調整反映）</div>
+        <div class="stock-card stock-tank">
+          <div class="stock-label" id="specialTankCardLabel">特別費タンク残高</div>
+          <div class="stock-value" id="specialTankVal">¥40,000</div>
+          <div class="stock-sub" id="specialTankSub">月初に ¥40,000 リセット</div>
         </div>
-        <div class="stock-card ring">
-          <div class="stock-label">リング貯金 残高</div>
-          <div class="stock-val" id="ringSavingsVal">¥180,000</div>
-          <div class="stock-sub" id="ringSavingsSub">月次確定で増減</div>
+        <div class="stock-card stock-ring">
+          <div class="stock-label">リング貯金</div>
+          <div class="stock-value" id="ringSavingsVal">¥180,000</div>
+          <div class="stock-sub" id="ringSavingsSub">基本設定 +¥57,240 / 月</div>
         </div>
       </div>
 
       <div class="card">
-        <h2 class="card-heading"><span>支出をサクッと記録（1回で複数入力OK）</span></h2>
-
-        <div id="entryRowsContainer"></div>
-
-        <button type="button" class="add-row-btn" id="addRowBtn">＋ もう1件まとめて入力する</button>
-        <button type="button" class="submit-btn" id="submitExpensesBtn">支出を記録する</button>
-      </div>
-
-      <div class="card">
-        <h2 class="card-heading"><span>期間ごとの日常予算レポート</span></h2>
-        <div class="period-tabs" id="periodTabs">
-          <button type="button" class="period-btn active" data-period="today">今日</button>
-          <button type="button" class="period-btn" data-period="week">今週</button>
-          <button type="button" class="period-btn" data-period="month">今月</button>
+        <div class="period-header">
+          <div class="period-tabs" id="periodTabs">
+            <button type="button" class="period-btn active" data-period="today">今日</button>
+            <button type="button" class="period-btn" data-period="week">週間</button>
+            <button type="button" class="period-btn" data-period="month">月間</button>
+          </div>
+          <div class="nav-group" id="offsetNav">
+            <button type="button" class="nav-btn" id="prevPeriodBtn">← 前へ</button>
+            <button type="button" class="nav-btn" id="nextPeriodBtn">次へ →</button>
+          </div>
         </div>
-
-        <div class="offset-nav" id="offsetNav" style="display:none;">
-          <button type="button" class="offset-btn" id="prevPeriodBtn">← 前へ</button>
-          <span class="period-range-label" id="periodRangeLabel"></span>
-          <button type="button" class="offset-btn" id="nextPeriodBtn">次へ →</button>
-        </div>
-
+        <div class="period-range-label" id="periodRangeLabel"></div>
         <div class="gauge-track">
-          <div class="gauge-fill" id="periodGauge"></div>
+          <div class="gauge-fill" id="periodGauge" style="width: 0%;"></div>
         </div>
         <div class="report-stats">
           <span id="periodSpentText">日常支出：¥0</span>
           <span class="remain-pill" id="periodRemainPill">残り ¥1,500</span>
         </div>
-
-        <div id="periodAdvanceNote" class="advance-note-bar" style="display:none;"></div>
-        <div id="monthSpecialSection" class="month-special-box" style="display:none;"></div>
-        <div id="weeklyBreakdownBox" class="weekly-breakdown-box" style="display:none;"></div>
+        <div class="period-advance-note" id="periodAdvanceNote" style="display:none;"></div>
+        <div class="month-special-block" id="monthSpecialSection" style="display:none;"></div>
+        <div class="weekly-breakdown" id="weeklyBreakdownBox" style="display:none;"></div>
       </div>
 
       <div class="card">
-        <h2 class="card-heading">
-          <span>最近の支出履歴</span>
-          <span id="historyCount" style="font-size:13px;color:var(--ink-sub);">0件</span>
-        </h2>
-        <div class="history-list" id="historyList"></div>
+        <h2 class="card-heading"><span>支出を入力</span></h2>
+        <div id="entryRowsContainer"></div>
+        <div class="action-buttons">
+          <button type="button" class="add-row-btn" id="addRowBtn">＋ 支払いを追加（同時記録）</button>
+          <button type="button" class="submit-btn" id="submitExpensesBtn">支出を記録する</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-heading"><span>最近の履歴</span><span id="historyCount" style="font-size:13px;color:var(--ink-sub);"></span></h2>
+        <div id="historyList"></div>
         <div id="historyLoadMoreWrap"></div>
       </div>
     </section>
 
     <section id="tab-archive" style="display:none;">
       <div class="card">
-        <h2 class="card-heading"><span>過去ログ（月・週・日）</span></h2>
-        <div class="period-tabs" id="archiveGranularityTabs">
-          <button type="button" class="period-btn active" data-gran="month">月</button>
-          <button type="button" class="period-btn" data-gran="week">週</button>
-          <button type="button" class="period-btn" data-gran="day">日</button>
+        <div class="period-header">
+          <h2 class="card-heading" style="margin:0;"><span>過去ログ・期間別集計</span></h2>
+          <div class="period-tabs" id="archiveGranularityTabs">
+            <button type="button" class="period-btn active" data-gran="month">月</button>
+            <button type="button" class="period-btn" data-gran="week">週</button>
+            <button type="button" class="period-btn" data-gran="day">日</button>
+          </div>
         </div>
+        <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
+          日常／特別費タンク／立替経費、支払い方法別内訳、タグ別集計（立替除外）の円グラフを確認できます。
+        </p>
         <div id="archiveListContainer"></div>
       </div>
     </section>
 
     <section id="tab-cardcheck" style="display:none;">
       <div class="card">
-        <h2 class="card-heading"><span>月次確定（固定費実績入力 → リング貯金へ反映）</span></h2>
-        <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
-          手取り月収（<strong id="closingIncomeLabel">¥300,000</strong>）から「固定費実績＋日常枠＋特別費タンク」を引いた額がリング貯金に反映されます。項目の追加・名称変更・削除もできます。
-        </p>
-
-        <div class="big-input-group">
-          <label class="big-label" for="closingMonthSelect">対象月</label>
-          <select id="closingMonthSelect" class="memo-input"></select>
+        <div class="period-header">
+          <h2 class="card-heading" style="margin:0;"><span>固定費実績の入力・貯金確定</span></h2>
+          <select id="closingMonthSelect" class="month-select"></select>
         </div>
+        <p style="font-size:14px;color:var(--ink-sub);margin:0 0 14px;">
+          各固定費の当月実績を入力し、「この月の貯金を確定する」を押すと、確定した貯金額がリング貯金に反映されます（手取り月収 <strong id="closingIncomeLabel">¥300,000</strong> 基準）。項目の編集・追加もできます。
+        </p>
 
         <div class="field-grid" id="actualFixedFieldsGrid"></div>
 
         <div class="tag-manage-row" style="margin-top:10px;">
-          <input type="text" class="tag-add-input" id="newClosingFixedNameInput" placeholder="項目を追加（例：サブスク、保険）" />
-          <input type="number" inputmode="numeric" class="tag-add-input" id="newClosingFixedAmountInput" placeholder="金額" style="max-width:120px;text-align:right;" />
+          <input type="text" class="tag-add-input" id="newClosingFixedNameInput" placeholder="項目を追加（例：ジム、サブスク）" />
+          <input type="number" inputmode="numeric" class="tag-add-input" id="newClosingFixedAmountInput" placeholder="金額" style="max-width:110px;text-align:right;" />
           <button type="button" class="tag-add-btn" id="addClosingFixedBtn">追加</button>
         </div>
 
-        <div class="closing-result-card">
-          <div style="font-size:12px;font-weight:800;color:#5B21B6;">この月のリング貯金 反映額</div>
-          <div class="closing-big-val" id="closingSavingsPreviewText">¥0</div>
-          <div style="font-size:12px;font-weight:700;color:var(--ink-sub);" id="closingBreakdownText"></div>
+        <div class="summary-banner" style="margin-top:14px;">
+          <div class="summary-banner-title">この月に貯金に回せる確定見込み額</div>
+          <div class="summary-banner-val" id="closingSavingsPreviewText">¥0</div>
+          <div style="font-size:13px;font-weight:700;color:var(--ink-sub);margin-top:4px;" id="closingBreakdownText"></div>
         </div>
 
-        <div id="closingStatusBox" class="judge-box judge-ok"></div>
+        <div class="judge-box judge-ok" id="closingStatusBox"></div>
 
-        <button type="button" class="submit-btn" id="confirmClosingBtn" style="margin-top:12px;">
-          この月の貯金額を確定する
-        </button>
+        <button type="button" class="confirm-closing-btn" id="confirmClosingBtn">この月の貯金を確定する</button>
       </div>
 
       <div class="card">
-        <h2 class="card-heading"><span>月次確定の履歴</span></h2>
+        <h2 class="card-heading"><span>月次確定ログ</span></h2>
         <div id="closingHistoryList"></div>
       </div>
     </section>
 
     <section id="tab-wishlist" style="display:none;">
       <div class="card">
-        <h2 class="card-heading"><span>欲しいモノリスト（リンク保存）</span></h2>
+        <h2 class="card-heading"><span>欲しいモノリストを追加</span></h2>
         <div class="big-input-group">
-          <label class="big-label" for="wishNameInput">品名・メモ</label>
-          <input type="text" id="wishNameInput" class="memo-input" placeholder="例：ノイズキャンセリングヘッドホン" />
+          <label class="big-label">品名</label>
+          <input type="text" class="memo-input" id="wishNameInput" placeholder="例：スニーカー、本、ガジェット" />
         </div>
         <div class="big-input-group">
-          <label class="big-label" for="wishPriceInput">目安金額（円）</label>
-          <input type="number" inputmode="numeric" id="wishPriceInput" class="memo-input" placeholder="例：35000" />
+          <label class="big-label">目安金額（円）</label>
+          <input type="number" inputmode="numeric" class="memo-input" id="wishPriceInput" placeholder="例：15000" min="0" />
         </div>
-        <div class="big-input-group">
-          <label class="big-label" for="wishUrlInput">商品リンクURL</label>
-          <input type="url" id="wishUrlInput" class="memo-input" placeholder="https://..." />
+        <div class="big-input-group" style="margin-bottom:14px;">
+          <label class="big-label">リンクURL（https://...）</label>
+          <input type="url" class="memo-input" id="wishUrlInput" placeholder="https://example.com/item" />
         </div>
-        <button type="button" class="submit-btn" id="addWishBtn">欲しいモノに追加する</button>
+        <button type="button" class="save-settings-btn" id="addWishBtn" style="margin-top:0;">リストに追加する</button>
       </div>
 
       <div class="card">
-        <h2 class="card-heading">
-          <span>保存中の欲しいモノ</span>
-          <span id="wishCount" style="font-size:13px;color:var(--ink-sub);">0件</span>
-        </h2>
-        <div class="history-list" id="wishListContainer"></div>
+        <h2 class="card-heading"><span>欲しいモノ一覧</span><span id="wishCount" style="font-size:13px;color:var(--ink-sub);"></span></h2>
+        <div id="wishListContainer"></div>
       </div>
     </section>
 
@@ -1671,7 +1747,7 @@
         <div class="field-grid" id="fixedItemsList"></div>
         <div class="tag-manage-row" style="margin-top:10px;">
           <input type="text" class="tag-add-input" id="newFixedItemNameInput" placeholder="新しい固定費項目名（例：ジム、NHK）" />
-          <input type="number" inputmode="numeric" class="tag-add-input" id="newFixedItemAmountInput" placeholder="金額" style="max-width:120px;text-align:right;" />
+          <input type="number" inputmode="numeric" class="tag-add-input" id="newFixedItemAmountInput" placeholder="金額" style="max-width:110px;text-align:right;" />
           <button type="button" class="tag-add-btn" id="addFixedItemBtn">追加</button>
         </div>
         <div style="margin-top:10px;font-size:15px;font-weight:900;text-align:right;">
@@ -1734,6 +1810,8 @@
         <button type="button" class="reset-btn" id="resetDefaultsBtn">初期設定に戻す</button>
       </div>
     </section>
+    </div>
+
   <div class="popup-backdrop" id="popupBackdrop" role="dialog" aria-modal="true">
     <div class="popup-card" id="popupCard">
       <div class="chara-wrap anim-bounce" id="charaWrap">
@@ -2101,7 +2179,7 @@
         Object.keys(byYm).forEach(function (ym) {
           var info = byYm[ym];
           var allocatedBudget = dailyBudgetPerDay * info.daysCount;
-          var diff = allocatedBudget - info.spent; // プラス＝予算内に収まった分、マイナス＝オーバー分
+          var diff = allocatedBudget - info.spent;
           state.specialTankAdjustmentByYm[ym] = (Number(state.specialTankAdjustmentByYm[ym]) || 0) + diff;
         });
 
@@ -2366,13 +2444,13 @@
         var specialPct = Math.round((specialSpent / specialTotalCapacity) * 100);
         var specialBarPct = Math.min(100, Math.max(0, (specialSpent / specialTotalCapacity) * 100));
 
-        document.getElementById("monthlySpecialPctBadge").textContent = specialPct + "%";
         var spBadge = document.getElementById("monthlySpecialPctBadge");
+        spBadge.textContent = specialPct + "%";
         spBadge.className = "progress-pct-badge" + (specialPct > 100 ? " over" : specialPct >= 80 ? " warn" : "");
 
         document.getElementById("monthlySpecialPeriodText").textContent =
           today.year + "年" + today.month + "月（" + monthRange.start.slice(5) + "〜" + monthRange.end.slice(5) + "）";
-        document.getElementById("monthlySpecialBudgetText").textContent = "月間特別費タンク：" + formatYen(specialTotalCapacity);
+        document.getElementById("monthlySpecialBudgetText").textContent = "枠：" + formatYen(specialTotalCapacity);
         document.getElementById("monthlySpecialSpentText").textContent = "使用：" + formatYen(specialSpent);
 
         var spBar = document.getElementById("monthlySpecialBar");
@@ -2407,8 +2485,8 @@
         wkBadge.className = "progress-pct-badge" + (weeklyPct > 100 ? " over" : weeklyPct >= 80 ? " warn" : "");
 
         document.getElementById("weeklyDailyPeriodText").textContent =
-          "今週（月〜日：" + thisMon.slice(5) + "〜" + thisSun.slice(5) + "）";
-        document.getElementById("weeklyDailyBudgetText").textContent = "週間日常予算：" + formatYen(weeklyBudget);
+          "月〜日（" + thisMon.slice(5) + "〜" + thisSun.slice(5) + "）";
+        document.getElementById("weeklyDailyBudgetText").textContent = "枠：" + formatYen(weeklyBudget);
         document.getElementById("weeklyDailySpentText").textContent = "使用：" + formatYen(weeklyDailySpent);
 
         var wkBar = document.getElementById("weeklyDailyBar");
@@ -2432,12 +2510,16 @@
         document.getElementById("specialTankCardLabel").textContent = today.month + "月 特別費タンク残高";
         document.getElementById("specialTankVal").textContent = formatYen(balance);
         document.getElementById("specialTankSub").textContent =
-          "基準 " + formatYen(state.specialMonthly) + " ＋ 日曜週次調整 " + formatSignedYen(adj);
+          "月初 " + formatYen(state.specialMonthly) + " ＋ 日曜週次調整 " + formatSignedYen(adj);
 
         var ringBal = computeRingSavingsBalance();
+        var income = Number(state.income) || 0;
+        var fixedTotal = getFixedTotal();
+        var monthlyDailyBudget = getMonthlyDailyBudget(today.ym);
+        var autoRing = income - fixedTotal - monthlyDailyBudget - (Number(state.specialMonthly) || 0);
         document.getElementById("ringSavingsVal").textContent = formatYen(ringBal);
         document.getElementById("ringSavingsSub").textContent =
-          "基準 " + formatYen(state.ringBase) + " ＋ 月次確定累計";
+          "基本設定 " + formatSignedYen(autoRing) + " / 月";
       }
 
       function renderPeriodReport() {
@@ -2468,9 +2550,9 @@
           nav.style.display = "none";
         } else {
           nav.style.display = "flex";
-          document.getElementById("periodRangeLabel").textContent = win.label;
           document.getElementById("nextPeriodBtn").disabled = (periodOffset >= 0);
         }
+        document.getElementById("periodRangeLabel").textContent = win.label;
 
         document.getElementById("periodGauge").style.width = pct + "%";
         document.getElementById("periodSpentText").textContent =
@@ -2598,7 +2680,7 @@
         var html =
           '<div class="weekly-breakdown-title">' +
           '<span>日別の日常支出内訳（1日予算 ' + formatYen(dailyBudgetPerDay) + '）</span>' +
-          '<span style="color:var(--ink-sub);font-size:11px;">日曜に週次プラス/マイナスを特別費タンクへ反映</span>' +
+          '<span>日曜に週次過不足を特別費タンクへ反映</span>' +
           '</div>';
 
         rowsData.forEach(function (r) {
@@ -2665,7 +2747,7 @@
           var ratio = ent.amount / grandTotal;
           var sweep = ratio * Math.PI * 2;
           if (entries.length === 1 || ratio >= 0.9999) {
-            svgPaths += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + ent.color + '" stroke="#1F2937" stroke-width="2" />';
+            svgPaths += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + ent.color + '" />';
           } else {
             var x1 = cx + r * Math.cos(currentAngle);
             var y1 = cy + r * Math.sin(currentAngle);
@@ -2676,7 +2758,7 @@
             svgPaths +=
               '<path d="M ' + cx + ' ' + cy + ' L ' + x1.toFixed(2) + ' ' + y1.toFixed(2) +
               ' A ' + r + ' ' + r + ' 0 ' + largeArc + ' 1 ' + x2.toFixed(2) + ' ' + y2.toFixed(2) +
-              ' Z" fill="' + ent.color + '" stroke="#1F2937" stroke-width="2" />';
+              ' Z" fill="' + ent.color + '" />';
             currentAngle = endAngle;
           }
         });
@@ -2693,7 +2775,7 @@
 
         return (
           '<div class="pie-wrap-box">' +
-          '<div style="font-size:12px;font-weight:900;color:var(--ink);">支出タグ内訳（立替経費除外・計 ' + formatYen(grandTotal) + '）</div>' +
+          '<div style="width:100%;font-size:12px;font-weight:900;color:var(--ink-main);">支出タグ内訳（立替経費除外・計 ' + formatYen(grandTotal) + '）</div>' +
           '<div class="pie-chart-row">' +
           '<svg width="112" height="112" viewBox="0 0 112 112" aria-label="支出タグ円グラフ">' + svgPaths + '</svg>' +
           '<div class="pie-legend-list">' + legendHtml + '</div>' +
@@ -2710,11 +2792,10 @@
         });
 
         return (
-          '<div class="payment-summary-box">' +
-          '<span>支払内訳：</span>' +
-          '<span>三井住友 ' + formatYen(totals["三井住友"]) + '</span>' +
-          '<span>PayPay ' + formatYen(totals["PayPay"]) + '</span>' +
-          '<span>現金 ' + formatYen(totals["現金"]) + '</span>' +
+          '<div class="memo-summary-list">' +
+          '<div class="memo-summary-row"><span>三井住友</span><span>' + formatYen(totals["三井住友"]) + '</span></div>' +
+          '<div class="memo-summary-row"><span>PayPay</span><span>' + formatYen(totals["PayPay"]) + '</span></div>' +
+          '<div class="memo-summary-row"><span>現金</span><span>' + formatYen(totals["現金"]) + '</span></div>' +
           '</div>'
         );
       }
@@ -2783,7 +2864,7 @@
             return (
               '<div class="closing-item">' +
               '<div>' +
-              '<div style="font-weight:800;">' + escapeHtml(it.memo || "(メモなし)") + ' <span class="tag-badge-chip">' + escapeHtml(pm) + '</span></div>' +
+              '<div style="font-weight:800;">' + escapeHtml(it.memo || "(メモなし)") + ' <span class="payment-badge-chip">' + escapeHtml(pm) + '</span></div>' +
               '<div style="font-size:11px;color:var(--ink-sub);">' + escapeHtml(it.date) + ' / ' + escapeHtml(tagsText) + '</div>' +
               '</div>' +
               '<div style="font-weight:900;">' + formatYen(it.amount) + '</div>' +
@@ -2970,7 +3051,7 @@
             '<div style="font-weight:900;">' + escapeHtml(ym) + '（固定費実績 ' + formatYen(fixedSum) + '）</div>' +
             '<div style="font-size:11px;color:var(--ink-sub);">確定日時：' + escapeHtml(rec.confirmedAt) + '</div>' +
             '</div>' +
-            '<div style="font-weight:900;color:#5B21B6;">' + formatSignedYen(rec.savingsAmount) + '</div>' +
+            '<div style="font-weight:900;color:#6D28D9;">' + formatSignedYen(rec.savingsAmount) + '</div>' +
             '</div>'
           );
         }).join("");
@@ -3055,7 +3136,7 @@
           return (
             '<div class="entry-row">' +
             '<div class="entry-row-top">' +
-            '<span class="row-badge">明細 ' + (index + 1) + '</span>' +
+            '<span class="row-badge">支払い ' + (index + 1) + '</span>' +
             (entryDrafts.length > 1
               ? '<button type="button" class="remove-row-btn" data-row-idx="' + index + '">削除</button>'
               : '') +
@@ -3297,7 +3378,7 @@
         var segments = [
           { label: "固定費", val: Math.max(0, fixedTotal), color: "#38BDF8" },
           { label: "日常枠", val: Math.max(0, monthlyDailyBudget), color: "#14B8A6" },
-          { label: "特別費タンク", val: Math.max(0, specialMonthly), color: "#FF8C42" },
+          { label: "特別費タンク", val: Math.max(0, specialMonthly), color: "#FB923C" },
           { label: "リング貯金枠", val: Math.max(0, autoRing), color: "#A855F7" }
         ];
         var denom = Math.max(income, fixedTotal + monthlyDailyBudget + specialMonthly + Math.max(0, autoRing), 1);
@@ -3495,7 +3576,7 @@
               anim: "anim-support",
               badge: "金額を入れてね",
               msg: "1円以上の金額を入力しよう！",
-              sub: "入力した明細を確認してね"
+              sub: "入力した支払いを確認してね"
             });
             return;
           }

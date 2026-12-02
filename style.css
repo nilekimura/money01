@@ -1508,3 +1508,67 @@ body {
   font-weight: 800;
   cursor: pointer;
 }
+.tag-split-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #F8FAFC;
+  border: 1.5px dashed #CBD5E1;
+}
+
+.tag-split-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-sub);
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.tag-split-note {
+  color: #0F766E;
+}
+
+.tag-split-note.error {
+  color: #BE123C;
+}
+
+.tag-split-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.tag-split-row:last-child {
+  margin-bottom: 0;
+}
+
+.tag-split-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-main);
+}
+
+.tag-split-input {
+  width: 135px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1.5px solid #CBD5E1;
+  background: #FFFFFF;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: right;
+  color: var(--ink-main);
+}
+
+.tag-split-input:focus {
+  outline: none;
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.14);
+}

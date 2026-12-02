@@ -392,6 +392,84 @@
       color: #BE123C;
     }
 
+    .weekly-breakdown {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1.5px dashed #E5E7EB;
+    }
+
+    .weekly-breakdown-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink-sub);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .week-day-row {
+      display: grid;
+      grid-template-columns: 66px 1fr 112px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 7px;
+      font-size: 13px;
+    }
+
+    .week-day-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .week-day-label {
+      font-weight: 800;
+      color: var(--ink-main);
+      white-space: nowrap;
+    }
+
+    .week-day-label.is-today {
+      color: #0F766E;
+    }
+
+    .week-day-bar-wrap {
+      height: 12px;
+      border-radius: 999px;
+      background: #F3F4F6;
+      overflow: hidden;
+      border: 1px solid #E5E7EB;
+    }
+
+    .week-day-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #14B8A6, #38BDF8);
+      transition: width 0.3s ease;
+    }
+
+    .week-day-bar-fill.is-over {
+      background: linear-gradient(90deg, #FB923C, #FF6B6B);
+    }
+
+    .week-day-right {
+      text-align: right;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .week-day-diff {
+      font-size: 11px;
+      font-weight: 800;
+      margin-left: 4px;
+    }
+
+    .week-day-diff.plus {
+      color: #0F766E;
+    }
+
+    .week-day-diff.minus {
+      color: #BE123C;
+    }
+
     .entry-row {
       background: #FFFDF9;
       border: 2px solid #FDE68A;
@@ -1087,6 +1165,7 @@
           <span id="periodSpentText">日常支出：¥0</span>
           <span class="remain-pill" id="periodRemainPill">残り ¥1,500</span>
         </div>
+        <div class="weekly-breakdown" id="weeklyBreakdownBox" style="display:none;"></div>
       </div>
 
       <div class="card">
@@ -1284,7 +1363,7 @@
   <script>
     (function () {
       var GAS_API_URL = "https://script.google.com/macros/s/AKfycbymPP3T-QT6JW-5pel90lPNIxsK_T_QUUuhkHiBuY4OkoANvrJ4J1jj8LX5cWIoqB9gFQ/exec";
-      var STORAGE_KEY = "kakeibo_pop_app_stable_v7";
+      var STORAGE_KEY = "kakeibo_pop_app_stable_v9";
       var WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
       var FIXED_KEYS = ["rent", "transport", "electricity", "gasWater", "telecom", "cardFixed"];
@@ -1314,6 +1393,22 @@
         return formatDate(d) + "（" + WEEKDAYS[d.getDay()] + "）";
       }
 
+      // 月曜日始まりの週の月曜日(00:00)を返す
+      function getMondayDate(dt) {
+        var d = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+        var diffFromMon = (d.getDay() + 6) % 7; // 月=0, 火=1, ..., 日=6
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate() - diffFromMon);
+      }
+
+      // 完了した直近の週（日曜日に終了した週）の月曜文字列を返す
+      function getLastCompletedWeekMondayStr(nowDt) {
+        var now = nowDt || getNowDate();
+        var currentMon = getMondayDate(now);
+        // 月曜0時以降は前週（日曜終了）までが完了済み
+        var lastCompletedMon = new Date(currentMon.getFullYear(), currentMon.getMonth(), currentMon.getDate() - 7);
+        return formatDate(lastCompletedMon);
+      }
+
       var DEFAULT_STATE = {
         income: 300000,
         fixed: {
@@ -1331,6 +1426,9 @@
         appliedSpecialMonths: {
           "2026-11": true
         },
+        weekSettlementStartMon: "",
+        settledWeeklyBalanceByMon: {},
+        notifiedWeekMons: {},
         monthlyClosings: {},
         wishlist: [],
         periodType: "today",
@@ -1424,8 +1522,136 @@
         return changed;
       }
 
+      function getMondaysBetween(startMonStr, endMonStr) {
+        var list = [];
+        var cur = parseDate(startMonStr);
+        var end = parseDate(endMonStr);
+        var guard = 0;
+        while (cur.getTime() <= end.getTime() && guard < 200) {
+          list.push(formatDate(cur));
+          cur = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + 7);
+          guard++;
+        }
+        return list;
+      }
+
+      // 月曜〜日曜の完了した週について、日常予算（1日予算×7日）とのプラマイを特別費タンクに反映する
+      function syncWeeklyBalanceToTank(targetState) {
+        if (!targetState) return { changed: false, pendingNotice: null };
+        var now = getNowDate();
+        var lastCompletedMonStr = getLastCompletedWeekMondayStr(now);
+
+        if (!targetState.weekSettlementStartMon) {
+          targetState.weekSettlementStartMon = lastCompletedMonStr;
+        }
+        if (!targetState.settledWeeklyBalanceByMon || typeof targetState.settledWeeklyBalanceByMon !== "object") {
+          targetState.settledWeeklyBalanceByMon = {};
+        }
+        if (!targetState.notifiedWeekMons || typeof targetState.notifiedWeekMons !== "object") {
+          targetState.notifiedWeekMons = {};
+        }
+
+        var startMonStr = normalizeDateStr(targetState.weekSettlementStartMon);
+        if (startMonStr > lastCompletedMonStr) {
+          return { changed: false, pendingNotice: null };
+        }
+
+        var weeklyBudget = Math.max(0, Number(targetState.dailyBudget) || 0) * 7;
+        var mondays = getMondaysBetween(startMonStr, lastCompletedMonStr);
+        var totalDelta = 0;
+        var lastWeekSummary = null;
+
+        mondays.forEach(function (monStr) {
+          var monDt = parseDate(monStr);
+          var sunStr = formatDate(new Date(monDt.getFullYear(), monDt.getMonth(), monDt.getDate() + 6));
+          var spent = (targetState.expenses || [])
+            .filter(function (e) {
+              var d = normalizeDateStr(e.date);
+              return e.source === "daily" && d >= monStr && d <= sunStr;
+            })
+            .reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
+
+          // プラス＝余り、マイナス＝オーバー
+          var netDiff = weeklyBudget - spent;
+          var prevSettled = Number(targetState.settledWeeklyBalanceByMon[monStr]) || 0;
+          var delta = netDiff - prevSettled;
+
+          if (delta !== 0) {
+            totalDelta += delta;
+            targetState.settledWeeklyBalanceByMon[monStr] = netDiff;
+          }
+
+          lastWeekSummary = {
+            monStr: monStr,
+            sunStr: sunStr,
+            budget: weeklyBudget,
+            spent: spent,
+            netDiff: netDiff
+          };
+        });
+
+        var changed = totalDelta !== 0;
+        if (changed) {
+          targetState.specialBase = (Number(targetState.specialBase) || 0) + totalDelta;
+        }
+
+        // 月曜日以降（now.getDay() !== 0）に、直前週の未通知結果があれば通知対象にする
+        var pendingNotice = null;
+        if (now.getDay() !== 0 && lastWeekSummary && !targetState.notifiedWeekMons[lastWeekSummary.monStr]) {
+          pendingNotice = lastWeekSummary;
+        }
+
+        return { changed: changed, pendingNotice: pendingNotice };
+      }
+
+      var pendingWeekNotice = null;
+
+      function flushPendingWeekNotice() {
+        var now = getNowDate();
+        if (now.getDay() === 0 || !pendingWeekNotice) return false;
+        var info = pendingWeekNotice;
+        pendingWeekNotice = null;
+        if (!state.notifiedWeekMons || typeof state.notifiedWeekMons !== "object") {
+          state.notifiedWeekMons = {};
+        }
+        state.notifiedWeekMons[info.monStr] = true;
+        saveLocal();
+        syncStateToSheetNow();
+
+        var rangeShort = info.monStr.slice(5) + "〜" + info.sunStr.slice(5);
+        if (info.netDiff > 0) {
+          showPraisePopup({
+            img: "chara-celebrate.jpg",
+            animClass: "anim-celebrate",
+            badge: "前週（" + rangeShort + "）結果",
+            msg: "前週の日常予算が +" + yen(info.netDiff) + " プラス！特別費タンクへ加算しました！",
+            sub: "日常支出 " + yen(info.spent) + " / 週予算 " + yen(info.budget)
+          });
+        } else if (info.netDiff < 0) {
+          showPraisePopup({
+            img: "chara-support.jpg",
+            animClass: "anim-support",
+            badge: "前週（" + rangeShort + "）結果",
+            msg: "前週の日常予算が " + yen(info.netDiff) + " オーバー！特別費タンクから調整しました。",
+            sub: "日常支出 " + yen(info.spent) + " / 週予算 " + yen(info.budget)
+          });
+        } else {
+          showPraisePopup({
+            img: "chara-cheer.jpg",
+            animClass: "anim-cheer",
+            badge: "前週（" + rangeShort + "）結果",
+            msg: "前週の日常予算はぴったり使い切り（±¥0）でした！",
+            sub: "日常支出 " + yen(info.spent) + " / 週予算 " + yen(info.budget)
+          });
+        }
+        return true;
+      }
+
       var state = loadLocal();
       var initialMonthAutoAdded = syncSpecialTankByMonth(state);
+      var initialWeekSync = syncWeeklyBalanceToTank(state);
+      pendingWeekNotice = initialWeekSync.pendingNotice;
+
       var entryRows = [{ amount: "", memo: "", source: "daily" }];
       var archiveGranularity = "month";
       var selectedClosingMonth = getCurrentYm();
@@ -1446,6 +1672,12 @@
             appliedSpecialMonths: (p.appliedSpecialMonths && typeof p.appliedSpecialMonths === "object")
               ? p.appliedSpecialMonths
               : { "2026-11": true },
+            settledWeeklyBalanceByMon: (p.settledWeeklyBalanceByMon && typeof p.settledWeeklyBalanceByMon === "object")
+              ? p.settledWeeklyBalanceByMon
+              : {},
+            notifiedWeekMons: (p.notifiedWeekMons && typeof p.notifiedWeekMons === "object")
+              ? p.notifiedWeekMons
+              : {},
             monthlyClosings: (p.monthlyClosings && typeof p.monthlyClosings === "object") ? p.monthlyClosings : {},
             wishlist: normalizeWishlist(p.wishlist),
             expenses: Array.isArray(p.expenses) ? normalizeExpenses(p.expenses) : cloneObj(DEFAULT_STATE.expenses)
@@ -1500,6 +1732,9 @@
             specialBase: state.specialBase,
             ringBase: state.ringBase,
             appliedSpecialMonths: cloneObj(state.appliedSpecialMonths || {}),
+            weekSettlementStartMon: state.weekSettlementStartMon || getLastCompletedWeekMondayStr(),
+            settledWeeklyBalanceByMon: cloneObj(state.settledWeeklyBalanceByMon || {}),
+            notifiedWeekMons: cloneObj(state.notifiedWeekMons || {}),
             monthlyClosings: cloneObj(state.monthlyClosings || {}),
             wishlist: normalizeWishlist(state.wishlist || []),
             periodType: state.periodType,
@@ -1530,6 +1765,13 @@
                   appliedSpecialMonths: (res.state.appliedSpecialMonths && typeof res.state.appliedSpecialMonths === "object")
                     ? res.state.appliedSpecialMonths
                     : (state.appliedSpecialMonths || { "2026-11": true }),
+                  weekSettlementStartMon: res.state.weekSettlementStartMon || state.weekSettlementStartMon || getLastCompletedWeekMondayStr(),
+                  settledWeeklyBalanceByMon: (res.state.settledWeeklyBalanceByMon && typeof res.state.settledWeeklyBalanceByMon === "object")
+                    ? res.state.settledWeeklyBalanceByMon
+                    : (state.settledWeeklyBalanceByMon || {}),
+                  notifiedWeekMons: (res.state.notifiedWeekMons && typeof res.state.notifiedWeekMons === "object")
+                    ? res.state.notifiedWeekMons
+                    : (state.notifiedWeekMons || {}),
                   monthlyClosings: (res.state.monthlyClosings && typeof res.state.monthlyClosings === "object")
                     ? res.state.monthlyClosings
                     : (state.monthlyClosings || {}),
@@ -1544,13 +1786,17 @@
                 state.expenses = normalizeExpenses(res.expenses);
               }
 
-              var pulledAutoAdded = syncSpecialTankByMonth(state);
+              var pulledMonthAdded = syncSpecialTankByMonth(state);
+              var pulledWeekSync = syncWeeklyBalanceToTank(state);
+              if (pulledWeekSync.pendingNotice) {
+                pendingWeekNotice = pulledWeekSync.pendingNotice;
+              }
               draftActualFixed = cloneObj(state.fixed);
               hasUnsavedSettings = false;
               saveLocal();
               renderAll();
               syncSettingInputs();
-              if (pulledAutoAdded) {
+              if (pulledMonthAdded || pulledWeekSync.changed) {
                 syncStateToSheetNow();
               } else {
                 setSyncStatus("", "シート同期済");
@@ -1566,6 +1812,13 @@
 
       function yen(n) {
         return "¥" + Math.round(Number(n) || 0).toLocaleString("ja-JP");
+      }
+
+      function formatSignedYen(n) {
+        var num = Math.round(Number(n) || 0);
+        if (num > 0) return "+¥" + num.toLocaleString("ja-JP");
+        if (num < 0) return "-¥" + Math.abs(num).toLocaleString("ja-JP");
+        return "±¥0";
       }
 
       function esc(s) {
@@ -1600,6 +1853,7 @@
       }
 
       function switchMainTab(tabName) {
+        flushPendingWeekNotice();
         document.querySelectorAll(".main-tab-btn").forEach(function (btn) {
           btn.classList.toggle("active", btn.getAttribute("data-tab") === tabName);
         });
@@ -1655,16 +1909,18 @@
           };
         }
         if (state.periodType === "week") {
-          var endDt = new Date(base.getFullYear(), base.getMonth(), base.getDate() + state.periodOffset * 7);
-          var startDt = new Date(endDt.getFullYear(), endDt.getMonth(), endDt.getDate() - 6);
+          var thisMon = getMondayDate(base);
+          var startDt = new Date(thisMon.getFullYear(), thisMon.getMonth(), thisMon.getDate() + state.periodOffset * 7);
+          var endDt = new Date(startDt.getFullYear(), startDt.getMonth(), startDt.getDate() + 6);
           var sStr = formatDate(startDt);
           var eStr = formatDate(endDt);
           return {
             start: sStr,
             end: eStr,
+            startDt: startDt,
             label: state.periodOffset === 0
-              ? "直近7日間（" + sStr + " 〜 " + eStr + "）"
-              : Math.abs(state.periodOffset) + "週間前（" + sStr + " 〜 " + eStr + "）",
+              ? "今週（月〜日：" + sStr + " 〜 " + eStr + "）"
+              : Math.abs(state.periodOffset) + "週間前（月〜日：" + sStr + " 〜 " + eStr + "）",
             budget: (Number(state.dailyBudget) || 0) * 7
           };
         }
@@ -1714,11 +1970,91 @@
           .filter(function (e) { return e.source === "special"; })
           .reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
 
+        var lastMonStr = getLastCompletedWeekMondayStr();
+        var lastWeekNet = (state.settledWeeklyBalanceByMon && state.settledWeeklyBalanceByMon[lastMonStr] != null)
+          ? Number(state.settledWeeklyBalanceByMon[lastMonStr])
+          : null;
+
+        var subText = "毎月 +" + yen(state.specialMonthly) + " 積立";
+        if (lastWeekNet !== null) {
+          subText += " / 前週 " + formatSignedYen(lastWeekNet);
+        } else {
+          subText += "（日曜終了後に週次プラマイ反映）";
+        }
+
         var baseRingMonthly = Math.max(0, getMonthlyRingSavings());
         document.getElementById("specialTankVal").textContent = yen((Number(state.specialBase) || 0) - specialSpent);
-        document.getElementById("specialTankSub").textContent = "毎月 +" + yen(state.specialMonthly) + " 積立（" + getCurrentYm() + "反映済）";
+        document.getElementById("specialTankSub").textContent = subText;
         document.getElementById("ringSavingsVal").textContent = yen(state.ringBase);
         document.getElementById("ringSavingsSub").textContent = "基本設定 +" + yen(baseRingMonthly) + " / 月";
+      }
+
+      function renderWeeklyBreakdown(win) {
+        var box = document.getElementById("weeklyBreakdownBox");
+        if (state.periodType !== "week" || !win.startDt) {
+          box.style.display = "none";
+          box.innerHTML = "";
+          return;
+        }
+
+        var dailyBudget = Math.max(0, Number(state.dailyBudget) || 0);
+        var todayStr = getTodayStr();
+        var spendByDate = {};
+        (state.expenses || []).forEach(function (e) {
+          if (e.source === "daily") {
+            var d = normalizeDateStr(e.date);
+            if (d >= win.start && d <= win.end) {
+              spendByDate[d] = (spendByDate[d] || 0) + (Number(e.amount) || 0);
+            }
+          }
+        });
+
+        var dayMaxForBar = Math.max(dailyBudget, 1);
+        var rowsHtml = "";
+        var totalNet = 0;
+
+        for (var i = 0; i < 7; i++) {
+          var curDt = new Date(win.startDt.getFullYear(), win.startDt.getMonth(), win.startDt.getDate() + i);
+          var dStr = formatDate(curDt);
+          var wLabel = WEEKDAYS[curDt.getDay()];
+          var mmdd = String(curDt.getMonth() + 1) + "/" + String(curDt.getDate());
+          var spent = spendByDate[dStr] || 0;
+          var diff = dailyBudget - spent;
+          totalNet += diff;
+
+          var isOver = dailyBudget > 0 && spent > dailyBudget;
+          var pct = Math.min(100, (spent / dayMaxForBar) * 100);
+          var isToday = dStr === todayStr;
+
+          var diffHtml = "";
+          if (dailyBudget > 0) {
+            if (diff > 0) {
+              diffHtml = '<span class="week-day-diff plus">+' + Math.round(diff).toLocaleString("ja-JP") + '</span>';
+            } else if (diff < 0) {
+              diffHtml = '<span class="week-day-diff minus">' + Math.round(diff).toLocaleString("ja-JP") + '</span>';
+            }
+          }
+
+          rowsHtml += (
+            '<div class="week-day-row">' +
+              '<span class="week-day-label' + (isToday ? ' is-today' : '') + '">' + wLabel + '（' + mmdd + '）</span>' +
+              '<div class="week-day-bar-wrap">' +
+                '<div class="week-day-bar-fill' + (isOver ? ' is-over' : '') + '" style="width:' + pct + '%;"></div>' +
+              '</div>' +
+              '<span class="week-day-right">' + yen(spent) + diffHtml + '</span>' +
+            '</div>'
+          );
+        }
+
+        var netClass = totalNet >= 0 ? "plus" : "minus";
+        box.style.display = "block";
+        box.innerHTML = (
+          '<div class="weekly-breakdown-title">' +
+            '<span>各日の日常支出（1日予算 ' + yen(dailyBudget) + '）</span>' +
+            '<span class="week-day-diff ' + netClass + '" style="font-size:12px;">週プラマイ ' + formatSignedYen(totalNet) + '</span>' +
+          '</div>' +
+          rowsHtml
+        );
       }
 
       function renderPeriodReport() {
@@ -1757,6 +2093,8 @@
           pill.textContent = yen(Math.abs(diff)) + " オーバー";
           pill.className = "remain-pill over";
         }
+
+        renderWeeklyBreakdown(win);
       }
 
       function renderEntryRows() {
@@ -1788,6 +2126,7 @@
 
         container.querySelectorAll("[data-source]").forEach(function (btn) {
           btn.addEventListener("click", function () {
+            flushPendingWeekNotice();
             var i = Number(btn.getAttribute("data-row-idx"));
             var src = btn.getAttribute("data-source");
             if (entryRows[i]) {
@@ -1799,6 +2138,7 @@
 
         container.querySelectorAll("[data-remove-idx]").forEach(function (btn) {
           btn.addEventListener("click", function () {
+            flushPendingWeekNotice();
             var i = Number(btn.getAttribute("data-remove-idx"));
             if (entryRows.length > 1) {
               entryRows.splice(i, 1);
@@ -1850,6 +2190,9 @@
       }
 
       function submitExpenses() {
+        if (flushPendingWeekNotice()) {
+          return;
+        }
         var validRows = entryRows.filter(function (r) { return Number(r.amount) > 0; });
         if (validRows.length === 0) {
           showPraisePopup({
@@ -1874,8 +2217,15 @@
         });
 
         state.expenses = addedItems.concat(state.expenses || []);
+        var weekSync = syncWeeklyBalanceToTank(state);
+        if (weekSync.pendingNotice) {
+          pendingWeekNotice = weekSync.pendingNotice;
+        }
         saveLocal();
         sendSheet({ action: "addExpenses", items: addedItems });
+        if (weekSync.changed) {
+          syncStateToSheetNow();
+        }
 
         entryRows = [{ amount: "", memo: "", source: "daily" }];
         renderAll();
@@ -1970,9 +2320,16 @@
         });
 
         editingExpenseId = null;
+        var weekSync = syncWeeklyBalanceToTank(state);
+        if (weekSync.pendingNotice) {
+          pendingWeekNotice = weekSync.pendingNotice;
+        }
         saveLocal();
         if (updatedItem) {
           sendSheet({ action: "updateExpense", item: updatedItem });
+        }
+        if (weekSync.changed) {
+          syncStateToSheetNow();
         }
         renderAll();
       }
@@ -2055,8 +2412,15 @@
             var id = btn.getAttribute("data-del-id");
             state.expenses = (state.expenses || []).filter(function (e) { return String(e.id) !== String(id); });
             if (String(editingExpenseId) === String(id)) editingExpenseId = null;
+            var weekSync = syncWeeklyBalanceToTank(state);
+            if (weekSync.pendingNotice) {
+              pendingWeekNotice = weekSync.pendingNotice;
+            }
             saveLocal();
             sendSheet({ action: "deleteExpense", id: id });
+            if (weekSync.changed) {
+              syncStateToSheetNow();
+            }
             renderAll();
           });
         });
@@ -2069,8 +2433,7 @@
           return { key: clean, label: clean };
         }
         if (gran === "week") {
-          var dayOfWeek = (dt.getDay() + 6) % 7;
-          var mon = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() - dayOfWeek);
+          var mon = getMondayDate(dt);
           var sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
           return {
             key: formatDate(mon),
@@ -2252,6 +2615,7 @@
       }
 
       function confirmMonthClosing() {
+        flushPendingWeekNotice();
         var ym = selectedClosingMonth || getCurrentYm();
         var actualFixedCopy = cloneObj(draftActualFixed);
         var newSavings = getMonthlyRingSavings(actualFixedCopy);
@@ -2314,6 +2678,7 @@
       }
 
       function addWishItem() {
+        flushPendingWeekNotice();
         var nameEl = document.getElementById("wishNameInput");
         var priceEl = document.getElementById("wishPriceInput");
         var urlEl = document.getElementById("wishUrlInput");
@@ -2530,14 +2895,19 @@
       }
 
       function checkDateOrMonthChange() {
-        var changed = syncSpecialTankByMonth(state);
+        var monthChanged = syncSpecialTankByMonth(state);
+        var weekSync = syncWeeklyBalanceToTank(state);
+        if (weekSync.pendingNotice) {
+          pendingWeekNotice = weekSync.pendingNotice;
+        }
         renderTodayBadge();
         renderStocks();
         renderPeriodReport();
-        if (changed) {
+        if (monthChanged || weekSync.changed) {
           saveLocal();
           syncStateToSheetNow();
         }
+        flushPendingWeekNotice();
       }
 
       function bindEvents() {
@@ -2549,25 +2919,30 @@
 
         document.querySelectorAll("#periodTabs .period-btn").forEach(function (btn) {
           btn.addEventListener("click", function () {
+            flushPendingWeekNotice();
             setPeriod(btn.getAttribute("data-period"));
           });
         });
 
         document.querySelectorAll("#archiveGranularityTabs .period-btn").forEach(function (btn) {
           btn.addEventListener("click", function () {
+            flushPendingWeekNotice();
             archiveGranularity = btn.getAttribute("data-gran");
             renderArchive();
           });
         });
 
         document.getElementById("prevPeriodBtn").addEventListener("click", function () {
+          flushPendingWeekNotice();
           shiftPeriod(-1);
         });
         document.getElementById("nextPeriodBtn").addEventListener("click", function () {
+          flushPendingWeekNotice();
           shiftPeriod(1);
         });
 
         document.getElementById("addRowBtn").addEventListener("click", function () {
+          flushPendingWeekNotice();
           entryRows.push({ amount: "", memo: "", source: "daily" });
           renderEntryRows();
         });
@@ -2580,6 +2955,7 @@
         });
 
         document.getElementById("closingMonthSelect").addEventListener("change", function (ev) {
+          flushPendingWeekNotice();
           selectedClosingMonth = ev.target.value;
           loadDraftForMonth(selectedClosingMonth);
           renderMonthClosing();
@@ -2624,6 +3000,8 @@
           state.monthlyClosings = keepClosings;
           state.wishlist = keepWishlist;
           syncSpecialTankByMonth(state);
+          var weekSync = syncWeeklyBalanceToTank(state);
+          pendingWeekNotice = weekSync.pendingNotice;
           draftActualFixed = cloneObj(state.fixed);
           syncSettingInputs();
           renderAll();
@@ -2640,9 +3018,10 @@
       bindEvents();
       saveLocal();
       renderAll();
-      if (initialMonthAutoAdded) {
+      if (initialMonthAutoAdded || initialWeekSync.changed) {
         syncStateToSheetNow();
       }
+      flushPendingWeekNotice();
       pullSheet();
     })();
   </script>

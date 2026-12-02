@@ -1639,8 +1639,9 @@
       };
 
       function normalizeSource(src) {
-        if (src === "special") return "special";
-        if (src === "advance") return "advance";
+        var v = String(src || "").trim().toLowerCase();
+        if (v === "special" || v === "特別費" || v === "特別費タンク") return "special";
+        if (v === "advance" || v === "立替" || v === "立替経費") return "advance";
         return "daily";
       }
 
@@ -1760,6 +1761,23 @@
             memo: String(item.memo || getDefaultMemoForSource(src)),
             source: src
           };
+        });
+      }
+
+      function mergeExpensesWithLocalAdvance(remoteList, localList) {
+        var normalizedRemote = normalizeExpenses(remoteList);
+        var localById = {};
+        (localList || []).forEach(function (it) {
+          if (it && it.id != null) {
+            localById[String(it.id)] = it;
+          }
+        });
+        return normalizedRemote.map(function (item) {
+          var localItem = localById[String(item.id)];
+          if (localItem && normalizeSource(localItem.source) === "advance" && item.source === "daily") {
+            return Object.assign({}, item, { source: "advance" });
+          }
+          return item;
         });
       }
 
@@ -2102,13 +2120,14 @@
               var localSpecialBase = Number(state.specialBase) || 0;
               var localRingBase = Number(state.ringBase) || 0;
               var localLastExport = state.lastDailyExportDate || "";
+              var localExpenses = normalizeExpenses(state.expenses);
 
               if (res.state && typeof res.state === "object") {
                 var merged = parseStateObject(res.state);
                 if (Array.isArray(res.expenses) && res.expenses.length > 0) {
-                  merged.expenses = normalizeExpenses(res.expenses);
+                  merged.expenses = mergeExpensesWithLocalAdvance(res.expenses, localExpenses);
                 } else {
-                  merged.expenses = state.expenses;
+                  merged.expenses = localExpenses;
                 }
 
                 if (localLastExport > (merged.lastDailyExportDate || "")) {
@@ -2118,7 +2137,9 @@
                 }
                 state = merged;
               } else if (Array.isArray(res.expenses) && res.expenses.length > 0) {
-                state.expenses = normalizeExpenses(res.expenses);
+                state.expenses = mergeExpensesWithLocalAdvance(res.expenses, localExpenses);
+              } else {
+                state.expenses = localExpenses;
               }
 
               var pulledMonthAdded = syncSpecialTankByMonth(state);

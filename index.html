@@ -747,6 +747,86 @@
       color: #0369A1;
     }
 
+    .tag-selector-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 4px;
+    }
+
+    .tag-chip-btn {
+      border: 2px solid #E5E7EB;
+      background: #FFFFFF;
+      color: var(--ink-sub);
+      font-size: 13px;
+      font-weight: 800;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      line-height: 1.2;
+    }
+
+    .tag-chip-btn.selected-daily {
+      background: var(--mint-soft);
+      border-color: #14B8A6;
+      color: #0F766E;
+    }
+
+    .tag-chip-btn.selected-special {
+      background: var(--coral-soft);
+      border-color: #FF6B6B;
+      color: #BE123C;
+    }
+
+    .tag-chip-btn.selected-advance {
+      background: var(--sky-soft);
+      border-color: #0EA5E9;
+      color: #0369A1;
+    }
+
+    .tag-badge-chip {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--purple-soft);
+      color: #6B21A8;
+      border: 1px solid #E9D5FF;
+    }
+
+    .tag-manage-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .tag-add-input {
+      flex: 1;
+      height: 42px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 2px solid #CBD5E1;
+      background: #FFFFFF;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink-main);
+    }
+
+    .tag-add-btn {
+      height: 42px;
+      padding: 0 16px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #14B8A6, #0EA5E9);
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
     .big-input-group {
       margin-bottom: 12px;
     }
@@ -783,7 +863,7 @@
       color: var(--ink-main);
     }
 
-    .amount-input:focus, .memo-input:focus, .small-num-input:focus, .edit-input:focus, .month-select:focus {
+    .amount-input:focus, .memo-input:focus, .small-num-input:focus, .edit-input:focus, .month-select:focus, .tag-add-input:focus {
       outline: none;
       border-color: var(--purple);
       box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.15);
@@ -897,9 +977,9 @@
     .history-top {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
-      margin-bottom: 3px;
+      margin-bottom: 4px;
     }
 
     .tag-pill {
@@ -1017,6 +1097,7 @@
       display: flex;
       justify-content: flex-end;
       gap: 8px;
+      margin-top: 8px;
     }
 
     .edit-save-btn {
@@ -1441,7 +1522,7 @@
           </div>
         </div>
         <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
-          日常／特別費タンク／立替経費（対象外メモ）と、メモ（項目）ごとの内訳を確認できます。
+          日常／特別費タンク／立替経費（対象外メモ）と、メモ（項目）・タグごとの内訳を確認できます。
         </p>
         <div id="archiveListContainer"></div>
       </div>
@@ -1533,6 +1614,40 @@
         </div>
         <div class="flow-bar" id="flowBar"></div>
         <div class="flow-legend" id="flowLegend"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-heading"><span>タグ設定（日常・特別費タンク・立替経費）</span></h2>
+        <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
+          追加したタグはスプレッドシートにも同期されます。チップをクリックすると削除できます。
+        </p>
+
+        <div style="margin-bottom:14px;">
+          <div class="big-label">日常タグ</div>
+          <div class="tag-selector-wrap" id="settingsDailyTagsList"></div>
+          <div class="tag-manage-row">
+            <input type="text" class="tag-add-input" id="newDailyTagInput" placeholder="例：あさごはん、おやつ" />
+            <button type="button" class="tag-add-btn" id="addDailyTagBtn">追加</button>
+          </div>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <div class="big-label">特別費タンクタグ</div>
+          <div class="tag-selector-wrap" id="settingsSpecialTagsList"></div>
+          <div class="tag-manage-row">
+            <input type="text" class="tag-add-input" id="newSpecialTagInput" placeholder="例：りょこう、プレゼント" />
+            <button type="button" class="tag-add-btn" id="addSpecialTagBtn">追加</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="big-label">立替経費タグ</div>
+          <div class="tag-selector-wrap" id="settingsAdvanceTagsList"></div>
+          <div class="tag-manage-row">
+            <input type="text" class="tag-add-input" id="newAdvanceTagInput" placeholder="例：しゃいんりょこう、じむ" />
+            <button type="button" class="tag-add-btn" id="addAdvanceTagBtn">追加</button>
+          </div>
+        </div>
       </div>
 
       <div class="card">
@@ -1634,6 +1749,12 @@
         cardFixed: "カード固定費分"
       };
 
+      var DEFAULT_TAGS = {
+        daily: ["おひる", "ばんめし", "のみもの", "スーパー", "その他"],
+        special: ["あそび", "ごはん", "おうち", "サバイブ"],
+        advance: ["立替", "その他"]
+      };
+
       function normalizeSource(src) {
         var v = String(src || "").trim().toLowerCase();
         if (v === "special" || v === "特別費" || v === "特別費タンク") return "special";
@@ -1660,6 +1781,39 @@
         if (s === "special") return "特別費";
         if (s === "advance") return "立替経費";
         return "日常支出";
+      }
+
+      function normalizeTagList(list, fallbackList) {
+        var base = Array.isArray(list) ? list : (Array.isArray(fallbackList) ? fallbackList : []);
+        var out = [];
+        var seen = {};
+        base.forEach(function (t) {
+          var clean = String(t || "").trim();
+          if (clean && !seen[clean]) {
+            seen[clean] = true;
+            out.push(clean);
+          }
+        });
+        return out;
+      }
+
+      function normalizeTagsObj(rawTags) {
+        var srcObj = (rawTags && typeof rawTags === "object") ? rawTags : {};
+        return {
+          daily: normalizeTagList(srcObj.daily, DEFAULT_TAGS.daily),
+          special: normalizeTagList(srcObj.special, DEFAULT_TAGS.special),
+          advance: normalizeTagList(srcObj.advance, DEFAULT_TAGS.advance)
+        };
+      }
+
+      function normalizeItemTags(rawTags) {
+        if (Array.isArray(rawTags)) {
+          return normalizeTagList(rawTags, []);
+        }
+        if (typeof rawTags === "string" && rawTags.trim()) {
+          return normalizeTagList(rawTags.split(/[,、\s]+/), []);
+        }
+        return [];
       }
 
       function getNowDate() {
@@ -1706,6 +1860,7 @@
         specialMonthly: 40000,
         specialBase: 40000,
         ringBase: 180000,
+        tags: cloneObj(DEFAULT_TAGS),
         activeSpecialMonth: "",
         weekSettlementStartMon: "",
         settledWeeklyBalanceByMon: {},
@@ -1716,7 +1871,7 @@
         periodType: "today",
         periodOffset: 0,
         expenses: [
-          { id: "e1", date: "2026-12-01", amount: 850, memo: "ランチ", source: "daily" }
+          { id: "e1", date: "2026-12-01", amount: 850, memo: "ランチ", source: "daily", tags: ["おひる"] }
         ]
       };
 
@@ -1751,7 +1906,8 @@
             date: normalizeDateStr(item.date),
             amount: Number(item.amount) || 0,
             memo: String(item.memo || getDefaultMemoForSource(src)),
-            source: src
+            source: src,
+            tags: normalizeItemTags(item.tags)
           };
         });
       }
@@ -1766,10 +1922,15 @@
         });
         return normalizedRemote.map(function (item) {
           var localItem = localById[String(item.id)];
-          if (localItem && normalizeSource(localItem.source) === "advance" && item.source === "daily") {
-            return Object.assign({}, item, { source: "advance" });
+          if (!localItem) return item;
+          var merged = Object.assign({}, item);
+          if (normalizeSource(localItem.source) === "advance" && item.source === "daily") {
+            merged.source = "advance";
           }
-          return item;
+          if ((!merged.tags || merged.tags.length === 0) && Array.isArray(localItem.tags) && localItem.tags.length > 0) {
+            merged.tags = normalizeItemTags(localItem.tags);
+          }
+          return merged;
         });
       }
 
@@ -1806,6 +1967,7 @@
       function parseStateObject(p) {
         return Object.assign(cloneObj(DEFAULT_STATE), p, {
           fixed: Object.assign(cloneObj(DEFAULT_STATE.fixed), p.fixed || {}),
+          tags: normalizeTagsObj(p.tags),
           activeSpecialMonth: p.activeSpecialMonth ? String(p.activeSpecialMonth) : "",
           settledWeeklyBalanceByMon: (p.settledWeeklyBalanceByMon && typeof p.settledWeeklyBalanceByMon === "object")
             ? p.settledWeeklyBalanceByMon
@@ -1953,11 +2115,12 @@
       }
 
       var state = loadLocal();
+      state.tags = normalizeTagsObj(state.tags);
       var initialMonthReset = resetSpecialTankForCurrentMonth(state);
       var initialWeekSync = syncWeeklyBalanceToTank(state);
       pendingWeekNotice = initialWeekSync.pendingNotice;
 
-      var entryRows = [{ amount: "", memo: "", source: "daily" }];
+      var entryRows = [{ amount: "", memo: "", source: "daily", tags: [] }];
       var archiveGranularity = "month";
       var selectedClosingMonth = getCurrentYm();
       var draftActualFixed = cloneObj(state.fixed);
@@ -1965,6 +2128,20 @@
       var editingExpenseId = null;
       var editingWishId = null;
       var popupTimer = null;
+
+      function getAvailableTagsForSource(src) {
+        var s = normalizeSource(src);
+        var tagsObj = normalizeTagsObj(state.tags);
+        return tagsObj[s] || [];
+      }
+
+      function filterTagsForSource(rawTags, src) {
+        var available = getAvailableTagsForSource(src);
+        var current = normalizeItemTags(rawTags);
+        return current.filter(function (t) {
+          return available.indexOf(t) !== -1;
+        });
+      }
 
       function loadLocal() {
         try {
@@ -2049,6 +2226,7 @@
           activeSpecialMonth: curYm,
           ringBase: state.ringBase,
           ringSavingsBalance: Number(state.ringBase) || 0,
+          tags: normalizeTagsObj(state.tags),
           weekSettlementStartMon: state.weekSettlementStartMon || getLastCompletedWeekMondayStr(),
           settledWeeklyBalanceByMon: cloneObj(state.settledWeeklyBalanceByMon || {}),
           notifiedWeekMons: cloneObj(state.notifiedWeekMons || {}),
@@ -2116,6 +2294,7 @@
               var localRingBase = Number(state.ringBase) || 0;
               var localLastExport = state.lastDailyExportDate || "";
               var localExpenses = normalizeExpenses(state.expenses);
+              var localTags = normalizeTagsObj(state.tags);
 
               if (res.state && typeof res.state === "object") {
                 var merged = parseStateObject(res.state);
@@ -2123,6 +2302,12 @@
                   merged.expenses = mergeExpensesWithLocalAdvance(res.expenses, localExpenses);
                 } else {
                   merged.expenses = localExpenses;
+                }
+
+                if (!res.state.tags && typeof res.state.tags !== "object") {
+                  merged.tags = localTags;
+                } else {
+                  merged.tags = normalizeTagsObj(res.state.tags);
                 }
 
                 if (localLastExport > (merged.lastDailyExportDate || "")) {
@@ -2133,8 +2318,10 @@
                 state = merged;
               } else if (Array.isArray(res.expenses) && res.expenses.length > 0) {
                 state.expenses = mergeExpensesWithLocalAdvance(res.expenses, localExpenses);
+                state.tags = localTags;
               } else {
                 state.expenses = localExpenses;
+                state.tags = localTags;
               }
 
               var pulledMonthReset = resetSpecialTankForCurrentMonth(state);
@@ -2223,6 +2410,7 @@
         if (tabName === "wishlist") renderWishlist();
         if (tabName === "settings") {
           renderFlowBar();
+          renderSettingsTags();
           syncSettingInputs();
         }
       }
@@ -2638,10 +2826,33 @@
         renderWeeklyBreakdown(win);
       }
 
+      function getSelectedClassForSource(src) {
+        var s = normalizeSource(src);
+        if (s === "special") return "selected-special";
+        if (s === "advance") return "selected-advance";
+        return "selected-daily";
+      }
+
       function renderEntryRows() {
         var container = document.getElementById("entryRowsContainer");
         container.innerHTML = entryRows.map(function (row, idx) {
           var src = normalizeSource(row.source);
+          var availableTags = getAvailableTagsForSource(src);
+          var selectedTags = normalizeItemTags(row.tags);
+          var selectedClass = getSelectedClassForSource(src);
+
+          var tagsHtml = availableTags.length > 0
+            ? availableTags.map(function (tagName) {
+                var isSel = selectedTags.indexOf(tagName) !== -1;
+                return (
+                  '<button type="button" class="tag-chip-btn' + (isSel ? ' ' + selectedClass : '') + '" ' +
+                  'data-row-idx="' + idx + '" data-toggle-tag="' + esc(tagName) + '">' +
+                  (isSel ? '✓ ' : '') + esc(tagName) +
+                  '</button>'
+                );
+              }).join("")
+            : '<span style="font-size:12px;color:var(--ink-sub);">全体設定からタグを追加できます</span>';
+
           return (
             '<div class="entry-row">' +
               '<div class="entry-row-top">' +
@@ -2654,6 +2865,10 @@
                 '<button type="button" class="source-btn ' + (src === "daily" ? "active-daily" : "") + '" data-row-idx="' + idx + '" data-source="daily">日常（' + yen(state.dailyBudget) + '枠）</button>' +
                 '<button type="button" class="source-btn ' + (src === "special" ? "active-special" : "") + '" data-row-idx="' + idx + '" data-source="special">特別費タンク<span style="display:block;font-size:10px;opacity:0.85;">月' + yen(state.specialMonthly) + '</span></button>' +
                 '<button type="button" class="source-btn ' + (src === "advance" ? "active-advance" : "") + '" data-row-idx="' + idx + '" data-source="advance">立替経費<span style="display:block;font-size:10px;opacity:0.85;">予算対象外</span></button>' +
+              '</div>' +
+              '<div class="big-input-group">' +
+                '<label class="big-label">タグ（複数選択可）</label>' +
+                '<div class="tag-selector-wrap">' + tagsHtml + '</div>' +
               '</div>' +
               '<div class="big-input-group">' +
                 '<label class="big-label">金額（円）</label>' +
@@ -2675,8 +2890,26 @@
             var src = normalizeSource(btn.getAttribute("data-source"));
             if (entryRows[i]) {
               entryRows[i].source = src;
+              entryRows[i].tags = filterTagsForSource(entryRows[i].tags, src);
               renderEntryRows();
             }
+          });
+        });
+
+        container.querySelectorAll("[data-toggle-tag]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var i = Number(btn.getAttribute("data-row-idx"));
+            var tagName = btn.getAttribute("data-toggle-tag");
+            if (!entryRows[i]) return;
+            var cur = normalizeItemTags(entryRows[i].tags);
+            var pos = cur.indexOf(tagName);
+            if (pos === -1) {
+              cur.push(tagName);
+            } else {
+              cur.splice(pos, 1);
+            }
+            entryRows[i].tags = cur;
+            renderEntryRows();
           });
         });
 
@@ -2704,6 +2937,61 @@
         });
 
         updateSubmitLabel();
+      }
+
+      function renderSettingsTags() {
+        state.tags = normalizeTagsObj(state.tags);
+        var configs = [
+          { key: "daily", containerId: "settingsDailyTagsList", selClass: "selected-daily" },
+          { key: "special", containerId: "settingsSpecialTagsList", selClass: "selected-special" },
+          { key: "advance", containerId: "settingsAdvanceTagsList", selClass: "selected-advance" }
+        ];
+
+        configs.forEach(function (cfg) {
+          var el = document.getElementById(cfg.containerId);
+          if (!el) return;
+          var list = state.tags[cfg.key] || [];
+          el.innerHTML = list.map(function (tagName) {
+            return (
+              '<button type="button" class="tag-chip-btn ' + cfg.selClass + '" ' +
+              'data-del-tag-cat="' + cfg.key + '" data-del-tag-name="' + esc(tagName) + '" title="クリックで削除">' +
+              esc(tagName) + ' ×</button>'
+            );
+          }).join("");
+
+          el.querySelectorAll("[data-del-tag-name]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              var cat = btn.getAttribute("data-del-tag-cat");
+              var tName = btn.getAttribute("data-del-tag-name");
+              state.tags[cat] = (state.tags[cat] || []).filter(function (x) { return x !== tName; });
+              entryRows.forEach(function (r) {
+                if (normalizeSource(r.source) === cat) {
+                  r.tags = (r.tags || []).filter(function (x) { return x !== tName; });
+                }
+              });
+              syncStateToSheetNow();
+              renderSettingsTags();
+              renderEntryRows();
+            });
+          });
+        });
+      }
+
+      function addTagToCategory(catKey, inputId) {
+        var inp = document.getElementById(inputId);
+        if (!inp) return;
+        var raw = (inp.value || "").trim();
+        if (!raw) return;
+        state.tags = normalizeTagsObj(state.tags);
+        var arr = state.tags[catKey] || [];
+        if (arr.indexOf(raw) === -1) {
+          arr.push(raw);
+          state.tags[catKey] = arr;
+          syncStateToSheetNow();
+          renderSettingsTags();
+          renderEntryRows();
+        }
+        inp.value = "";
       }
 
       function updateSubmitLabel() {
@@ -2754,12 +3042,14 @@
         var todayStr = getTodayStr();
         var addedItems = validRows.map(function (r, i) {
           var src = normalizeSource(r.source);
+          var chosenTags = filterTagsForSource(r.tags, src);
           return {
             id: "exp_" + Date.now() + "_" + i + "_" + Math.random().toString(36).slice(2, 6),
             date: todayStr,
             amount: Number(r.amount),
-            memo: (r.memo || "").trim() || getDefaultMemoForSource(src),
-            source: src
+            memo: (r.memo || "").trim() || (chosenTags.length > 0 ? chosenTags.join("・") : getDefaultMemoForSource(src)),
+            source: src,
+            tags: chosenTags
           };
         });
 
@@ -2775,7 +3065,7 @@
           syncStateToSheetNow();
         }
 
-        entryRows = [{ amount: "", memo: "", source: "daily" }];
+        entryRows = [{ amount: "", memo: "", source: "daily", tags: [] }];
         renderAll();
 
         var todayDailyTotal = (state.expenses || [])
@@ -2865,6 +3155,12 @@
         var nextDate = normalizeDateStr(dateEl ? dateEl.value : getTodayStr());
         var nextMemo = (memoEl ? memoEl.value : "").trim() || getDefaultMemoForSource(nextSource);
 
+        var selectedEditTags = [];
+        document.querySelectorAll('[data-edit-tag-id="' + id + '"].is-picked').forEach(function (b) {
+          var t = b.getAttribute("data-edit-tag-val");
+          if (t) selectedEditTags.push(t);
+        });
+
         var updatedItem = null;
         state.expenses = (state.expenses || []).map(function (e) {
           if (String(e.id) !== String(id)) return e;
@@ -2872,7 +3168,8 @@
             date: nextDate,
             source: nextSource,
             memo: nextMemo,
-            amount: nextAmount
+            amount: nextAmount,
+            tags: normalizeItemTags(selectedEditTags)
           });
           return updatedItem;
         });
@@ -2907,8 +3204,20 @@
           var src = normalizeSource(item.source);
           var cleanDate = normalizeDateStr(item.date);
           var safeId = esc(item.id);
+          var itemTags = normalizeItemTags(item.tags);
 
           if (String(editingExpenseId) === String(item.id)) {
+            var editAvailable = getAvailableTagsForSource(src);
+            var mergedEditTags = normalizeItemTags(editAvailable.concat(itemTags));
+            var editTagsHtml = mergedEditTags.map(function (tagName) {
+              var picked = itemTags.indexOf(tagName) !== -1;
+              return (
+                '<button type="button" class="tag-chip-btn' + (picked ? ' ' + getSelectedClassForSource(src) + ' is-picked' : '') + '" ' +
+                'data-edit-tag-id="' + safeId + '" data-edit-tag-val="' + esc(tagName) + '">' +
+                (picked ? '✓ ' : '') + esc(tagName) + '</button>'
+              );
+            }).join("");
+
             return (
               '<div class="history-item">' +
                 '<div class="edit-box">' +
@@ -2924,6 +3233,7 @@
                     '<input type="text" class="edit-input" id="edit-memo-' + safeId + '" placeholder="項目名・メモ" value="' + esc(item.memo) + '" />' +
                     '<input type="number" inputmode="numeric" class="edit-input" id="edit-amount-' + safeId + '" min="1" value="' + esc(item.amount) + '" />' +
                   '</div>' +
+                  '<div class="tag-selector-wrap">' + editTagsHtml + '</div>' +
                   '<div class="edit-actions">' +
                     '<button type="button" class="edit-cancel-btn" data-cancel-edit="1">キャンセル</button>' +
                     '<button type="button" class="edit-save-btn" data-save-id="' + safeId + '">保存</button>' +
@@ -2933,12 +3243,17 @@
             );
           }
 
+          var tagBadgesHtml = itemTags.map(function (t) {
+            return '<span class="tag-badge-chip">#' + esc(t) + '</span>';
+          }).join("");
+
           return (
             '<div class="history-item">' +
               '<div class="history-main">' +
                 '<div class="history-top">' +
                   '<span class="tag-pill ' + getSourceBadgeClass(src) + '">' + getSourceLabel(src) + '</span>' +
                   '<span class="history-date">' + esc(cleanDate) + '</span>' +
+                  tagBadgesHtml +
                 '</div>' +
                 '<div class="history-memo">' + esc(item.memo) + '</div>' +
               '</div>' +
@@ -2950,6 +3265,28 @@
             '</div>'
           );
         }).join("");
+
+        list.querySelectorAll("[data-edit-tag-val]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var expId = btn.getAttribute("data-edit-tag-id");
+            var val = btn.getAttribute("data-edit-tag-val");
+            var rowObj = (state.expenses || []).find(function (x) { return String(x.id) === String(expId); });
+            var curSrc = normalizeSource(rowObj ? rowObj.source : "daily");
+            var selCls = getSelectedClassForSource(curSrc);
+            var isPicked = btn.classList.contains("is-picked");
+            if (isPicked) {
+              btn.classList.remove("is-picked");
+              btn.classList.remove("selected-daily");
+              btn.classList.remove("selected-special");
+              btn.classList.remove("selected-advance");
+              btn.textContent = val;
+            } else {
+              btn.classList.add("is-picked");
+              btn.classList.add(selCls);
+              btn.textContent = "✓ " + val;
+            }
+          });
+        });
 
         list.querySelectorAll("[data-edit-id]").forEach(function (btn) {
           btn.addEventListener("click", function () {
@@ -3025,6 +3362,7 @@
         expenses.forEach(function (item) {
           var amt = Number(item.amount) || 0;
           var src = normalizeSource(item.source);
+          var itemTags = normalizeItemTags(item.tags);
           var info = getGroupKeyAndLabel(item.date, archiveGranularity);
           if (!groupsMap[info.key]) {
             groupsMap[info.key] = {
@@ -3035,6 +3373,7 @@
               special: 0,
               advance: 0,
               byMemo: {},
+              byTag: {},
               items: []
             };
           }
@@ -3050,11 +3389,17 @@
           }
           var memoKey = String(item.memo || getDefaultMemoForSource(src)).trim();
           g.byMemo[memoKey] = (g.byMemo[memoKey] || 0) + amt;
+
+          itemTags.forEach(function (tName) {
+            g.byTag[tName] = (g.byTag[tName] || 0) + amt;
+          });
+
           g.items.push({
             date: normalizeDateStr(item.date),
             memo: memoKey,
             amount: amt,
-            source: src
+            source: src,
+            tags: itemTags
           });
         });
 
@@ -3077,10 +3422,33 @@
             );
           }).join("");
 
+          var tagEntries = Object.keys(g.byTag).sort(function (t1, t2) {
+            return g.byTag[t2] - g.byTag[t1];
+          });
+
+          var tagSummaryHtml = tagEntries.length > 0
+            ? (
+                '<div style="font-size:12px;font-weight:800;color:var(--ink-sub);margin-top:6px;margin-bottom:4px;">タグ別集計</div>' +
+                '<div class="memo-summary-list">' +
+                  tagEntries.map(function (tName) {
+                    return (
+                      '<div class="memo-summary-row">' +
+                        '<span>#' + esc(tName) + '</span>' +
+                        '<span>' + yen(g.byTag[tName]) + '</span>' +
+                      '</div>'
+                    );
+                  }).join("") +
+                '</div>'
+              )
+            : '';
+
           var detailHtml = g.items.map(function (it) {
+            var inlineTags = (it.tags || []).map(function (t) {
+              return '<span class="tag-badge-chip" style="margin-left:4px;">#' + esc(t) + '</span>';
+            }).join("");
             return (
               '<div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:4px 0;color:#4B5563;">' +
-                '<span><span class="tag-pill ' + getSourceBadgeClass(it.source) + '" style="margin-right:6px;">' + getSourceLabel(it.source) + '</span>' + esc(it.date) + ' ・ ' + esc(it.memo) + '</span>' +
+                '<span><span class="tag-pill ' + getSourceBadgeClass(it.source) + '" style="margin-right:6px;">' + getSourceLabel(it.source) + '</span>' + esc(it.date) + ' ・ ' + esc(it.memo) + inlineTags + '</span>' +
                 '<strong style="color:#1F2937;">' + yen(it.amount) + '</strong>' +
               '</div>'
             );
@@ -3108,6 +3476,7 @@
               '</div>' +
               '<div style="font-size:12px;font-weight:800;color:var(--ink-sub);margin-bottom:4px;">項目（メモ）別内訳</div>' +
               '<div class="memo-summary-list">' + memoHtml + '</div>' +
+              tagSummaryHtml +
               '<div style="font-size:12px;font-weight:800;color:var(--ink-sub);margin-top:8px;margin-bottom:2px;">明細（' + g.items.length + '件）</div>' +
               detailHtml +
             '</div>'
@@ -3454,6 +3823,7 @@
         renderPeriodReport();
         renderEntryRows();
         renderHistory();
+        renderSettingsTags();
         updateSettingDisplays();
         if (document.getElementById("tab-archive").style.display !== "none") {
           renderArchive();
@@ -3523,11 +3893,21 @@
         document.getElementById("addRowBtn").addEventListener("click", function () {
           runDailySheetExportIfNeeded(false);
           flushPendingWeekNotice();
-          entryRows.push({ amount: "", memo: "", source: "daily" });
+          entryRows.push({ amount: "", memo: "", source: "daily", tags: [] });
           renderEntryRows();
         });
 
         document.getElementById("submitExpensesBtn").addEventListener("click", submitExpenses);
+
+        document.getElementById("addDailyTagBtn").addEventListener("click", function () {
+          addTagToCategory("daily", "newDailyTagInput");
+        });
+        document.getElementById("addSpecialTagBtn").addEventListener("click", function () {
+          addTagToCategory("special", "newSpecialTagInput");
+        });
+        document.getElementById("addAdvanceTagBtn").addEventListener("click", function () {
+          addTagToCategory("advance", "newAdvanceTagInput");
+        });
 
         document.getElementById("praisePopup").addEventListener("click", closePraisePopup);
         document.getElementById("praisePopupCard").addEventListener("click", function (ev) {
@@ -3569,7 +3949,7 @@
             img: "chara-happy.jpg",
             animClass: "anim-bounce",
             badge: "設定を保存！",
-            msg: "設定内容をスプレッドシートに同期しました！",
+            msg: "設定・タグ内容をスプレッドシートに同期しました！",
             sub: "今月の特別費タンク残高：" + yen(getCurrentSpecialTankBalance(state, getCurrentYm())) + " / リング貯金：" + yen(state.ringBase)
           });
         });
@@ -3582,6 +3962,7 @@
           state.expenses = keepExpenses;
           state.monthlyClosings = keepClosings;
           state.wishlist = keepWishlist;
+          entryRows = [{ amount: "", memo: "", source: "daily", tags: [] }];
           resetSpecialTankForCurrentMonth(state);
           var weekSync = syncWeeklyBalanceToTank(state);
           pendingWeekNotice = weekSync.pendingNotice;

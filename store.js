@@ -1,500 +1,346 @@
-window.PopBudget = window.PopBudget || {};
+(function () {
+  var App = window.KakeiboApp;
+  var C = App.Config;
 
-(function (App) {
-  "use strict";
+  var DEFAULT_FIXED_ITEMS = [
+    { id: "fixed_rent", name: "家賃", amount: 70000 },
+    { id: "fixed_transit", name: "交通費", amount: 10000 },
+    { id: "fixed_elec", name: "電気代", amount: 10000 },
+    { id: "fixed_gas_water", name: "ガス・水道代", amount: 5000 },
+    { id: "fixed_sub", name: "通信・サブスク", amount: 2760 },
+    { id: "fixed_card1", name: "カード1", amount: 30000 },
+    { id: "fixed_card2", name: "カード2", amount: 20000 },
+    { id: "fixed_card3", name: "カード3", amount: 10000 }
+  ];
 
-  App.cloneDefaultState = function () {
-    return JSON.parse(JSON.stringify(App.DEFAULT_STATE));
+  var DEFAULT_TAGS = {
+    daily: ["食費", "カフェ", "日用品", "交通", "交際・娯楽", "その他"],
+    special: ["衣服・美容", "家電・家具", "旅行・レジャー", "医療・健康", "特別イベント", "その他特別"],
+    advance: ["仕事・備品", "立て替え", "その他立替"]
   };
 
-  App.normalizePaymentMethod = function (pm) {
-    if (App.PAYMENT_METHODS.indexOf(pm) !== -1) return pm;
-    return "三井住友";
-  };
+  function cloneDefaultState() {
+    return {
+      income: 300000,
+      dailyBudget: 1500,
+      specialMonthly: 40000,
+      ringBase: 180000,
+      fixedItems: DEFAULT_FIXED_ITEMS.map(function (x) { return { id: x.id, name: x.name, amount: x.amount }; }),
+      tagsBySource: {
+        daily: DEFAULT_TAGS.daily.slice(),
+        special: DEFAULT_TAGS.special.slice(),
+        advance: DEFAULT_TAGS.advance.slice()
+      },
+      borrow: { MS: 0, MB: 0, PP: 0, MO: 0 },
+      monthlyClosings: {},
+      specialTankAdjustmentByYm: {},
+      lastWeeklyEvaluatedSunday: ""
+    };
+  }
 
-  App.normalizeFixedItems = function (rawItems) {
-    if (Array.isArray(rawItems) && rawItems.length > 0) {
-      return rawItems.map(function (it, idx) {
+  function loadJsonStorage(key, fallback) {
+    try {
+      var raw = localStorage.getItem(key);
+      if (!raw) return fallback;
+      var parsed = JSON.parse(raw);
+      return parsed !== null && parsed !== undefined ? parsed : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  var Store = {
+    expenses: loadJsonStorage(C.STORAGE_KEYS.EXPENSES, []),
+    state: Object.assign(cloneDefaultState(), loadJsonStorage(C.STORAGE_KEYS.STATE, {})),
+    wishlist: loadJsonStorage(C.STORAGE_KEYS.WISHLIST, []),
+    pendingQueue: loadJsonStorage(C.STORAGE_KEYS.PENDING_QUEUE, []),
+
+    cloneDefaultState: cloneDefaultState,
+
+    setSyncBadge: function (mode, text) {
+      var el = document.getElementById("syncStatusPill");
+      if (!el) return;
+      el.className = "sync-pill" + (mode ? " " + mode : "");
+      el.textContent = text;
+    },
+
+    escapeHtml: function (str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    },
+
+    formatYen: function (num) {
+      var n = Math.round(Number(num) || 0);
+      return (n < 0 ? "-¥" : "¥") + Math.abs(n).toLocaleString("ja-JP");
+    },
+
+    formatSignedYen: function (num) {
+      var n = Math.round(Number(num) || 0);
+      if (n > 0) return "+¥" + n.toLocaleString("ja-JP");
+      if (n < 0) return "-¥" + Math.abs(n).toLocaleString("ja-JP");
+      return "¥0";
+    },
+
+    normalizePaymentMethod: function (pm) {
+      var val = String(pm || "").trim();
+      return C.PAYMENT_METHODS.indexOf(val) !== -1 ? val : "三井住友";
+    },
+
+    normalizeFixedItems: function (arr) {
+      if (!Array.isArray(arr) || arr.length === 0) {
+        return cloneDefaultState().fixedItems;
+      }
+      return arr.map(function (it, idx) {
         return {
-          id: it.id || ("fixed_" + idx + "_" + Date.now()),
-          name: String(it.name || "固定費").trim(),
+          id: String(it.id || "fixed_" + idx),
+          name: String(it.name || "固定費" + (idx + 1)),
           amount: Number(it.amount) || 0
         };
       });
-    }
-    return JSON.parse(JSON.stringify(App.DEFAULT_FIXED_ITEMS));
-  };
+    },
 
-  App.normalizeTagsBySource = function (rawTags) {
-    var base = JSON.parse(JSON.stringify(App.DEFAULT_TAGS_BY_SOURCE));
-    if (!rawTags || typeof rawTags !== "object") return base;
-    ["daily", "special", "advance"].forEach(function (src) {
-      if (Array.isArray(rawTags[src]) && rawTags[src].length > 0) {
-        base[src] = rawTags[src].map(function (t) { return String(t).trim(); }).filter(Boolean);
-      }
-    });
-    return base;
-  };
-
-  App.computeTagBreakdown = function (totalAmount, tags, customMap) {
-    var total = Math.max(0, Math.round(Number(totalAmount) || 0));
-    var list = Array.isArray(tags) && tags.length > 0 ? tags.slice() : ["未分類"];
-    var map = (customMap && typeof customMap === "object") ? customMap : {};
-
-    if (list.length === 1) {
-      var singleRes = {};
-      singleRes[list[0]] = total;
+    getTodayLocal: function () {
+      var now = new Date();
+      var y = now.getFullYear();
+      var m = now.getMonth() + 1;
+      var d = now.getDate();
+      var dows = ["日", "月", "火", "水", "木", "金", "土"];
+      var ym = y + "-" + String(m).padStart(2, "0");
+      var dateStr = ym + "-" + String(d).padStart(2, "0");
       return {
-        amounts: singleRes,
-        manualSum: 0,
-        remaining: 0,
-        autoEach: total,
-        autoCount: 0,
-        isOver: false
+        year: y,
+        month: m,
+        day: d,
+        ym: ym,
+        dateStr: dateStr,
+        dowLabel: dows[now.getDay()]
       };
-    }
+    },
 
-    var manualSum = 0;
-    var autoTags = [];
-    var amounts = {};
-
-    list.forEach(function (tag) {
-      var raw = map[tag];
-      if (raw !== undefined && raw !== null && String(raw).trim() !== "" && !isNaN(Number(raw))) {
-        var val = Math.max(0, Math.round(Number(raw)));
-        amounts[tag] = val;
-        manualSum += val;
-      } else {
-        autoTags.push(tag);
-      }
-    });
-
-    var remaining = total - manualSum;
-    var isOver = remaining < 0;
-    var autoCount = autoTags.length;
-    var autoEach = 0;
-
-    if (autoCount > 0) {
-      if (remaining > 0) {
-        var baseEach = Math.floor(remaining / autoCount);
-        var mod = remaining % autoCount;
-        autoEach = Math.round(remaining / autoCount);
-        autoTags.forEach(function (tag, idx) {
-          amounts[tag] = baseEach + (idx < mod ? 1 : 0);
-        });
-      } else {
-        autoEach = 0;
-        autoTags.forEach(function (tag) {
-          amounts[tag] = 0;
-        });
-      }
-    }
-
-    return {
-      amounts: amounts,
-      manualSum: manualSum,
-      remaining: remaining,
-      autoEach: autoEach,
-      autoCount: autoCount,
-      isOver: isOver
-    };
-  };
-
-  App.sanitizeCustomTagAmounts = function (tags, customMap) {
-    var res = {};
-    if (!Array.isArray(tags) || tags.length <= 1 || !customMap || typeof customMap !== "object") {
-      return res;
-    }
-    tags.forEach(function (tag) {
-      var raw = customMap[tag];
-      if (raw !== undefined && raw !== null && String(raw).trim() !== "" && !isNaN(Number(raw))) {
-        res[tag] = Math.max(0, Math.round(Number(raw)));
-      }
-    });
-    return res;
-  };
-
-  App.normalizeExpenseItem = function (e) {
-    var tags = Array.isArray(e.tags) ? e.tags.map(String) : [];
-    return {
-      id: e.id || ("exp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7)),
-      date: String(e.date || ""),
-      amount: Number(e.amount) || 0,
-      memo: String(e.memo || ""),
-      source: e.source || "daily",
-      paymentMethod: App.normalizePaymentMethod(e.paymentMethod),
-      tags: tags,
-      tagAmounts: App.sanitizeCustomTagAmounts(tags, e.tagAmounts),
-      createdAt: Number(e.createdAt) || Date.now()
-    };
-  };
-
-  App.store = {
-    state: App.cloneDefaultState(),
-    expenses: [],
-    wishlist: [],
-    syncQueue: [],
-    isSyncing: false,
-    currentPeriod: "today",
-    periodOffset: 0,
-    archiveGranularity: "month",
-    historyDisplayLimit: 15,
-    editingExpenseId: null,
-    editDraft: null,
-    popupTimer: null,
-    entryDrafts: []
-  };
-
-  App.createEmptyDraft = function () {
-    var defaultTags = (App.store.state.tagsBySource && App.store.state.tagsBySource.daily) || App.DEFAULT_TAGS_BY_SOURCE.daily;
-    return {
-      id: "draft_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-      source: "daily",
-      paymentMethod: "三井住友",
-      amount: "",
-      memo: "",
-      selectedTags: defaultTags.length > 0 ? [defaultTags[0]] : [],
-      customTagAmounts: {}
-    };
-  };
-
-  App.store.entryDrafts = [App.createEmptyDraft()];
-
-  App.updateSyncBadge = function (status, label) {
-    var el = document.getElementById("syncStatusPill");
-    if (!el) return;
-    el.className = "sync-pill" + (status ? " " + status : "");
-    el.textContent = label;
-  };
-
-  App.saveLocalOnly = function () {
-    try {
-      localStorage.setItem(App.STORAGE_KEYS.STATE, JSON.stringify(App.store.state));
-      localStorage.setItem(App.STORAGE_KEYS.EXPENSES, JSON.stringify(App.store.expenses));
-      localStorage.setItem(App.STORAGE_KEYS.WISHLIST, JSON.stringify(App.store.wishlist));
-      localStorage.setItem(App.STORAGE_KEYS.QUEUE, JSON.stringify(App.store.syncQueue));
-    } catch (err) {
-      console.error("LocalStorage save failed:", err);
-    }
-  };
-
-  App.enqueueGasAction = function (payloadObj) {
-    App.store.syncQueue.push({
-      qid: "q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-      payload: payloadObj
-    });
-    App.saveLocalOnly();
-    App.flushGasQueue();
-  };
-
-  App.flushGasQueue = function () {
-    if (App.store.isSyncing) return;
-    if (!App.GAS_WEB_APP_URL || App.GAS_WEB_APP_URL.indexOf("http") !== 0) {
-      App.updateSyncBadge("dirty", "GAS URL未設定");
-      return;
-    }
-    if (App.store.syncQueue.length === 0) {
-      App.updateSyncBadge("", "スプレッドシート同期済");
-      return;
-    }
-
-    App.store.isSyncing = true;
-    App.updateSyncBadge("syncing", "同期中（残り" + App.store.syncQueue.length + "件）...");
-    var currentJob = App.store.syncQueue[0];
-
-    fetch(App.GAS_WEB_APP_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(currentJob.payload)
-    })
-      .then(function (res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
-      })
-      .then(function (data) {
-        if (data && data.ok === false) throw new Error(data.error || "GAS error");
-        App.store.syncQueue.shift();
-        App.saveLocalOnly();
-        App.store.isSyncing = false;
-        if (App.store.syncQueue.length > 0) {
-          App.flushGasQueue();
-        } else {
-          App.updateSyncBadge("", "スプレッドシート同期済");
-        }
-      })
-      .catch(function (err) {
-        console.warn("GAS sync postponed:", err);
-        App.store.isSyncing = false;
-        App.updateSyncBadge("dirty", "未同期あり（再試行待機）");
-      });
-  };
-
-  App.loadInitialData = function () {
-    try {
-      var rawState = localStorage.getItem(App.STORAGE_KEYS.STATE);
-      if (rawState) {
-        App.store.state = Object.assign(App.cloneDefaultState(), JSON.parse(rawState));
-      }
-      App.store.state.fixedItems = App.normalizeFixedItems(App.store.state.fixedItems);
-      App.store.state.tagsBySource = App.normalizeTagsBySource(App.store.state.tagsBySource);
-      App.store.state.borrow = Object.assign(
-        { smbcRevo: 0, smbcInstallment: 0, smbcCardLoan: 0 },
-        App.store.state.borrow || {}
+    addDays: function (dateStr, delta) {
+      var p = String(dateStr).split("-");
+      var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + delta);
+      return (
+        dt.getFullYear() + "-" +
+        String(dt.getMonth() + 1).padStart(2, "0") + "-" +
+        String(dt.getDate()).padStart(2, "0")
       );
-      if (!App.store.state.specialTankAdjustmentByYm || typeof App.store.state.specialTankAdjustmentByYm !== "object") {
-        App.store.state.specialTankAdjustmentByYm = {};
-      }
-      if (!App.store.state.monthlyClosings || typeof App.store.state.monthlyClosings !== "object") {
-        App.store.state.monthlyClosings = {};
-      }
+    },
 
-      var rawExp = localStorage.getItem(App.STORAGE_KEYS.EXPENSES);
-      if (rawExp) {
-        var expList = JSON.parse(rawExp);
-        if (Array.isArray(expList)) {
-          App.store.expenses = expList.map(App.normalizeExpenseItem);
+    getMondayOfWeek: function (dateStr) {
+      var p = String(dateStr).split("-");
+      var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+      var day = dt.getDay();
+      var diff = day === 0 ? -6 : 1 - day;
+      return Store.addDays(dateStr, diff);
+    },
+
+    getDaysInMonth: function (ym) {
+      var p = String(ym).split("-");
+      return new Date(Number(p[0]), Number(p[1]), 0).getDate();
+    },
+
+    getMonthRange: function (ym) {
+      var days = Store.getDaysInMonth(ym);
+      return {
+        start: ym + "-01",
+        end: ym + "-" + String(days).padStart(2, "0"),
+        daysInMonth: days
+      };
+    },
+
+    getFixedTotal: function () {
+      return (Store.state.fixedItems || []).reduce(function (sum, it) {
+        return sum + (Number(it.amount) || 0);
+      }, 0);
+    },
+
+    getMonthlyDailyBudget: function (ym) {
+      return (Number(Store.state.dailyBudget) || 0) * Store.getDaysInMonth(ym);
+    },
+
+    getDailySpentOnDate: function (dateStr) {
+      return Store.expenses
+        .filter(function (e) { return e.source === "daily" && e.date === dateStr; })
+        .reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+    },
+
+    getSpecialSpentInMonth: function (ym) {
+      return Store.expenses
+        .filter(function (e) { return e.source === "special" && String(e.date || "").slice(0, 7) === ym; })
+        .reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+    },
+
+    getSpecialTankAdjustment: function (ym) {
+      var map = Store.state.specialTankAdjustmentByYm || {};
+      return Number(map[ym]) || 0;
+    },
+
+    getSpecialTankBalance: function (ym) {
+      var base = Number(Store.state.specialMonthly) || 0;
+      var adj = Store.getSpecialTankAdjustment(ym);
+      var spent = Store.getSpecialSpentInMonth(ym);
+      return base + adj - spent;
+    },
+
+    computeRingSavingsBalance: function () {
+      var base = Number(Store.state.ringBase) || 0;
+      var closings = Store.state.monthlyClosings || {};
+      var confirmedSum = Object.keys(closings).reduce(function (sum, k) {
+        var rec = closings[k];
+        if (rec && rec.confirmedAt) {
+          return sum + (Number(rec.savingsAmount) || 0);
         }
+        return sum;
+      }, 0);
+      return base + confirmedSum;
+    },
+
+    getTagColor: function (tag) {
+      var hash = 0;
+      var str = String(tag || "");
+      for (var i = 0; i < str.length; i++) {
+        hash = str.charCodeAt(i) + ((hash << 5) - hash);
       }
+      var idx = Math.abs(hash) % C.PIE_PALETTE.length;
+      return C.PIE_PALETTE[idx];
+    },
 
-      var rawWish = localStorage.getItem(App.STORAGE_KEYS.WISHLIST);
-      if (rawWish) {
-        var wList = JSON.parse(rawWish);
-        if (Array.isArray(wList)) {
-          App.store.wishlist = wList;
-        }
+    createEmptyDraft: function () {
+      var pool = (Store.state.tagsBySource && Store.state.tagsBySource.daily) || [];
+      return {
+        source: "daily",
+        paymentMethod: "三井住友",
+        amount: "",
+        memo: "",
+        selectedTags: pool.length > 0 ? [pool[0]] : []
+      };
+    },
+
+    saveLocalOnly: function () {
+      try {
+        localStorage.setItem(C.STORAGE_KEYS.EXPENSES, JSON.stringify(Store.expenses));
+        localStorage.setItem(C.STORAGE_KEYS.STATE, JSON.stringify(Store.state));
+        localStorage.setItem(C.STORAGE_KEYS.WISHLIST, JSON.stringify(Store.wishlist));
+        localStorage.setItem(C.STORAGE_KEYS.PENDING_QUEUE, JSON.stringify(Store.pendingQueue));
+      } catch (e) {}
+    },
+
+    enqueueGasAction: function (payload) {
+      Store.pendingQueue.push(payload);
+      Store.saveLocalOnly();
+      Store.flushPendingQueue();
+    },
+
+    flushPendingQueue: function () {
+      var url = C.GAS_WEB_APP_URL;
+      if (!url || url.indexOf("YOUR_GAS_DEPLOYMENT_ID") !== -1) {
+        Store.setSyncBadge("dirty", "GAS未設定");
+        return Promise.resolve();
       }
+      if (Store.pendingQueue.length === 0) return Promise.resolve();
 
-      var rawQueue = localStorage.getItem(App.STORAGE_KEYS.QUEUE);
-      if (rawQueue) {
-        var qList = JSON.parse(rawQueue);
-        if (Array.isArray(qList)) {
-          App.store.syncQueue = qList;
-        }
-      }
-    } catch (err) {
-      console.error("Local load error:", err);
-    }
+      Store.setSyncBadge("syncing", "同期中...");
+      var nextItem = Store.pendingQueue[0];
 
-    if (App.store.entryDrafts.length > 0 && App.store.entryDrafts[0].selectedTags.length === 0) {
-      var dt = App.store.state.tagsBySource.daily || [];
-      if (dt.length > 0) App.store.entryDrafts[0].selectedTags = [dt[0]];
-    }
-
-    if (!App.GAS_WEB_APP_URL || App.GAS_WEB_APP_URL.indexOf("http") !== 0) {
-      App.updateSyncBadge("dirty", "GAS URL未設定");
-      return;
-    }
-
-    App.updateSyncBadge("syncing", "シートから読込中...");
-    fetch(App.GAS_WEB_APP_URL + "?action=getAll&t=" + Date.now())
-      .then(function (res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
+      return fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(nextItem)
       })
-      .then(function (data) {
-        if (!data || data.ok === false) return;
-
-        if (App.store.syncQueue.length === 0) {
-          if (data.state && typeof data.state === "object" && Object.keys(data.state).length > 0) {
-            App.store.state = Object.assign(App.cloneDefaultState(), data.state);
-            App.store.state.fixedItems = App.normalizeFixedItems(App.store.state.fixedItems);
-            App.store.state.tagsBySource = App.normalizeTagsBySource(App.store.state.tagsBySource);
-            if (!App.store.state.specialTankAdjustmentByYm) App.store.state.specialTankAdjustmentByYm = {};
-            if (!App.store.state.monthlyClosings) App.store.state.monthlyClosings = {};
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          if (!data || data.ok === false) throw new Error((data && data.error) || "GAS error");
+          Store.pendingQueue.shift();
+          Store.saveLocalOnly();
+          if (Store.pendingQueue.length > 0) {
+            return Store.flushPendingQueue();
+          } else {
+            Store.setSyncBadge("", "シート同期済");
           }
+        })
+        .catch(function () {
+          Store.setSyncBadge("error", "オフライン（待機" + Store.pendingQueue.length + "件）");
+        });
+    },
+
+    loadInitialData: function (onComplete) {
+      var url = C.GAS_WEB_APP_URL;
+      if (!url || url.indexOf("YOUR_GAS_DEPLOYMENT_ID") !== -1) {
+        Store.setSyncBadge("dirty", "ローカル保存");
+        if (onComplete) onComplete();
+        return;
+      }
+
+      Store.setSyncBadge("syncing", "読込中...");
+      var fetchUrl = url + (url.indexOf("?") === -1 ? "?" : "&") + "action=getAll&t=" + Date.now();
+
+      fetch(fetchUrl, { method: "GET", redirect: "follow" })
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          if (!data || data.ok === false) throw new Error("Invalid GAS response");
           if (Array.isArray(data.expenses)) {
-            App.store.expenses = data.expenses.map(App.normalizeExpenseItem);
+            Store.expenses = data.expenses;
+          }
+          if (data.state && typeof data.state === "object") {
+            Store.state = Object.assign(cloneDefaultState(), data.state);
+            Store.state.fixedItems = Store.normalizeFixedItems(Store.state.fixedItems);
           }
           if (Array.isArray(data.wishlist)) {
-            App.store.wishlist = data.wishlist;
+            Store.wishlist = data.wishlist;
           }
-          App.saveLocalOnly();
-          if (typeof App.renderAll === "function") App.renderAll();
-          App.updateSyncBadge("", "スプレッドシート同期済");
-        } else {
-          App.flushGasQueue();
+          Store.saveLocalOnly();
+          if (Store.pendingQueue.length > 0) {
+            Store.flushPendingQueue();
+          } else {
+            Store.setSyncBadge("", "シート同期済");
+          }
+          if (onComplete) onComplete();
+        })
+        .catch(function () {
+          Store.setSyncBadge("error", "オフライン");
+          if (onComplete) onComplete();
+        });
+    },
+
+    syncDailySnapshotIfNeeded: function () {
+      var today = Store.getTodayLocal();
+      var snapKey = "kakeibo_pop_last_snap_v1";
+      if (localStorage.getItem(snapKey) === today.dateStr) return;
+
+      var dailySpent = Store.getDailySpentOnDate(today.dateStr);
+      var specialSpent = Store.expenses
+        .filter(function (e) { return e.source === "special" && e.date === today.dateStr; })
+        .reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+      var advanceSpent = Store.expenses
+        .filter(function (e) { return e.source === "advance" && e.date === today.dateStr; })
+        .reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+
+      localStorage.setItem(snapKey, today.dateStr);
+      Store.enqueueGasAction({
+        action: "upsertSnapshot",
+        snapshot: {
+          date: today.dateStr,
+          dailySpent: dailySpent,
+          dailyBudget: Number(Store.state.dailyBudget) || 0,
+          specialSpent: specialSpent,
+          advanceSpent: advanceSpent,
+          specialTankBalance: Store.getSpecialTankBalance(today.ym),
+          ringSavingsBalance: Store.computeRingSavingsBalance()
         }
-      })
-      .catch(function (err) {
-        console.warn("Initial fetch fallback to local:", err);
-        if (App.store.syncQueue.length > 0) {
-          App.flushGasQueue();
-        } else {
-          App.updateSyncBadge("dirty", "オフライン表示中");
-        }
-      });
-  };
-
-  App.pad2 = function (n) {
-    return n < 10 ? "0" + n : String(n);
-  };
-
-  App.formatDateStr = function (d) {
-    return d.getFullYear() + "-" + App.pad2(d.getMonth() + 1) + "-" + App.pad2(d.getDate());
-  };
-
-  App.parseDateStr = function (str) {
-    var parts = String(str || "").split("-");
-    if (parts.length !== 3) return new Date();
-    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-  };
-
-  App.getTodayLocal = function () {
-    var now = new Date();
-    var dows = ["日", "月", "火", "水", "木", "金", "土"];
-    return {
-      dateObj: now,
-      dateStr: App.formatDateStr(now),
-      ym: now.getFullYear() + "-" + App.pad2(now.getMonth() + 1),
-      year: now.getFullYear(),
-      month: now.getMonth() + 1,
-      day: now.getDate(),
-      dowIndex: now.getDay(),
-      dowLabel: dows[now.getDay()]
-    };
-  };
-
-  App.getDaysInMonth = function (ym) {
-    var parts = String(ym || "").split("-");
-    if (parts.length !== 2) return 30;
-    return new Date(Number(parts[0]), Number(parts[1]), 0).getDate();
-  };
-
-  App.getMonthlyDailyBudget = function (ym) {
-    return (Number(App.store.state.dailyBudget) || 0) * App.getDaysInMonth(ym);
-  };
-
-  App.addDays = function (dateObj, diff) {
-    var d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
-    d.setDate(d.getDate() + diff);
-    return d;
-  };
-
-  App.getMondayOfWeek = function (dateObj) {
-    var day = dateObj.getDay();
-    var diffToMon = (day === 0) ? -6 : (1 - day);
-    return App.addDays(dateObj, diffToMon);
-  };
-
-  App.formatYen = function (num) {
-    var n = Math.round(Number(num) || 0);
-    if (n < 0) return "-¥" + Math.abs(n).toLocaleString("ja-JP");
-    return "¥" + n.toLocaleString("ja-JP");
-  };
-
-  App.formatSignedYen = function (num) {
-    var n = Math.round(Number(num) || 0);
-    if (n > 0) return "+¥" + n.toLocaleString("ja-JP");
-    if (n < 0) return "-¥" + Math.abs(n).toLocaleString("ja-JP");
-    return "¥0";
-  };
-
-  App.escapeHtml = function (str) {
-    return String(str || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  };
-
-  App.getSourceLabel = function (src) {
-    if (src === "special") return "特別費タンク";
-    if (src === "advance") return "立替経費";
-    return "日常予算";
-  };
-
-  App.getFixedTotal = function () {
-    return (App.store.state.fixedItems || []).reduce(function (sum, item) {
-      return sum + (Number(item.amount) || 0);
-    }, 0);
-  };
-
-  App.getDailySpentOnDate = function (dateStr) {
-    return App.store.expenses
-      .filter(function (e) { return (e.source || "daily") === "daily" && e.date === dateStr; })
-      .reduce(function (sum, e) { return sum + (Number(e.amount) || 0); }, 0);
-  };
-
-  App.getDailySpentInRange = function (startStr, endStr) {
-    return App.store.expenses
-      .filter(function (e) {
-        return (e.source || "daily") === "daily" && e.date >= startStr && e.date <= endStr;
-      })
-      .reduce(function (sum, e) { return sum + (Number(e.amount) || 0); }, 0);
-  };
-
-  App.getSpecialSpentInYm = function (ym) {
-    return App.store.expenses
-      .filter(function (e) {
-        return e.source === "special" && String(e.date || "").indexOf(ym) === 0;
-      })
-      .reduce(function (sum, e) { return sum + (Number(e.amount) || 0); }, 0);
-  };
-
-  App.getAdvanceSpentInRange = function (startStr, endStr) {
-    return App.store.expenses
-      .filter(function (e) {
-        return e.source === "advance" && e.date >= startStr && e.date <= endStr;
-      })
-      .reduce(function (sum, e) { return sum + (Number(e.amount) || 0); }, 0);
-  };
-
-  App.syncDailySnapshotIfNeeded = function () {
-    var today = App.getTodayLocal();
-    if (today.dowIndex === 0 && App.store.state.lastWeeklyEvaluatedSunday !== today.dateStr) {
-      var mon = App.getMondayOfWeek(today.dateObj);
-      var sun = App.addDays(mon, 6);
-      var weekSpent = App.getDailySpentInRange(App.formatDateStr(mon), App.formatDateStr(sun));
-      var weekBudget = (Number(App.store.state.dailyBudget) || 0) * 7;
-      var weekDiff = weekBudget - weekSpent;
-
-      if (!App.store.state.specialTankAdjustmentByYm || typeof App.store.state.specialTankAdjustmentByYm !== "object") {
-        App.store.state.specialTankAdjustmentByYm = {};
-      }
-      var prevAdj = Number(App.store.state.specialTankAdjustmentByYm[today.ym]) || 0;
-      App.store.state.specialTankAdjustmentByYm[today.ym] = prevAdj + weekDiff;
-      App.store.state.lastWeeklyEvaluatedSunday = today.dateStr;
-
-      App.saveLocalOnly();
-      App.enqueueGasAction({
-        action: "updateState",
-        state: App.store.state,
-        wishlist: App.store.wishlist
       });
     }
   };
 
-  App.getAllActiveYearMonths = function () {
-    var today = App.getTodayLocal();
-    var set = {};
-    set[today.ym] = true;
-    App.store.expenses.forEach(function (e) {
-      if (e.date && e.date.length >= 7) set[e.date.slice(0, 7)] = true;
-    });
-    Object.keys(App.store.state.specialTankAdjustmentByYm || {}).forEach(function (k) { set[k] = true; });
-    Object.keys(App.store.state.monthlyClosings || {}).forEach(function (k) { set[k] = true; });
-    return Object.keys(set).sort();
-  };
-
-  App.getSpecialTankBalance = function (upToYm) {
-    var yms = App.getAllActiveYearMonths().filter(function (ym) { return ym <= upToYm; });
-    if (yms.length === 0) yms = [upToYm];
-    var monthly = Number(App.store.state.specialMonthly) || 0;
-    var total = 0;
-    yms.forEach(function (ym) {
-      var spent = App.getSpecialSpentInYm(ym);
-      var adj = Number((App.store.state.specialTankAdjustmentByYm && App.store.state.specialTankAdjustmentByYm[ym]) || 0);
-      total += (monthly - spent + adj);
-    });
-    return total;
-  };
-
-  App.getCumulativeConfirmedSavings = function () {
-    var closings = App.store.state.monthlyClosings || {};
-    var sum = Number(App.store.state.ringBase) || 0;
-    Object.keys(closings).forEach(function (ym) {
-      sum += Number(closings[ym].savingsAmount) || 0;
-    });
-    return sum;
-  };
-})(window.PopBudget);
+  App.Store = Store;
+})();

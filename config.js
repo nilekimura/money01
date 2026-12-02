@@ -1,7 +1,7 @@
 window.KakeiboApp = window.KakeiboApp || {};
 
 window.KakeiboApp.Config = {
-  GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbz84U1157_M0nP_U27J2M4u1P4c9Q3b8W7x6Y5z4A3s2D1f0G9h8J7k6L5m4N3b2V1c/exec",
+  GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbzLh-zBNzFya8iFlLyMVRaNEgvq4kSSmiYGU9sJiQpc7ovlFLhVgywI6sy5W1BINo9MVA/exec",
   STORAGE_KEYS: {
     EXPENSES: "kakeibo_pop_expenses_v1",
     STATE: "kakeibo_pop_state_v1",

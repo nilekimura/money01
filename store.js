@@ -104,77 +104,331 @@
     },
 
     /**
-     * 複数タグの金額内訳計算・残額均等按分
-     * @param {number} totalAmount 支払合計金額
-     * @param {string[]} tags 選択タグ配列
-     * @param {Object} rawInputs { [tagName]: "1000" | "" } 手入力値マップ
-     * @returns {{ amounts: Object, manualSum: number, autoCount: number, isOver: boolean }}
+     * 複数タグの金額内訳を解決する
+     * - 未入力タグは「残額 ÷ 未入力タグ数」で均等按分（端数は先頭の未入力タグへ）
      */
-    computeTagBreakdown: function (totalAmount, tags, rawInputs) {
+    resolveTagAllocations: function (totalAmount, tags, rawTagAmounts) {
       var total = Math.max(0, Math.round(Number(totalAmount) || 0));
-      var list = Array.isArray(tags) ? tags : [];
-      var inputs = rawInputs && typeof rawInputs === "object" ? rawInputs : {};
-      var amounts = {};
+      var list = Array.isArray(tags) && tags.length > 0 ? tags.slice() : [];
+      var inputMap = (rawTagAmounts && typeof rawTagAmounts === "object") ? rawTagAmounts : {};
 
       if (list.length === 0) {
-        return { amounts: amounts, manualSum: 0, autoCount: 0, isOver: false };
+        return {
+          valid: true,
+          allocations: {},
+          explicitSum: 0,
+          unspecifiedCount: 0,
+          remainingForAuto: total
+        };
       }
 
       if (list.length === 1) {
-        amounts[list[0]] = total;
-        return { amounts: amounts, manualSum: 0, autoCount: 1, isOver: false };
+        var single = {};
+        single[list[0]] = total;
+        return {
+          valid: true,
+          allocations: single,
+          explicitSum: total,
+          unspecifiedCount: 0,
+          remainingForAuto: 0
+        };
       }
 
-      var manualTags = [];
-      var autoTags = [];
-      var manualSum = 0;
+      var allocations = {};
+      var explicitSum = 0;
+      var unspecifiedTags = [];
 
       list.forEach(function (t) {
-        var raw = inputs[t];
-        var hasVal = raw !== undefined && raw !== null && String(raw).trim() !== "" && !isNaN(Number(raw));
-        if (hasVal) {
-          var v = Math.max(0, Math.round(Number(raw)));
-          manualTags.push({ tag: t, val: v });
-          manualSum += v;
+        var rawVal = inputMap[t];
+        var hasExplicit = rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== "";
+        if (hasExplicit) {
+          var v = Math.max(0, Math.round(Number(rawVal) || 0));
+          allocations[t] = v;
+          explicitSum += v;
         } else {
-          autoTags.push(t);
+          unspecifiedTags.push(t);
         }
       });
 
-      manualTags.forEach(function (m) {
-        amounts[m.tag] = m.val;
-      });
+      if (explicitSum > total) {
+        return {
+          valid: false,
+          reason: "over_total",
+          allocations: allocations,
+          explicitSum: explicitSum,
+          unspecifiedCount: unspecifiedTags.length,
+          remainingForAuto: total - explicitSum
+        };
+      }
 
-      var isOver = manualSum > total;
+      if (unspecifiedTags.length === 0 && explicitSum !== total) {
+        return {
+          valid: false,
+          reason: "mismatch_total",
+          allocations: allocations,
+          explicitSum: explicitSum,
+          unspecifiedCount: 0,
+          remainingForAuto: total - explicitSum
+        };
+      }
 
-      if (autoTags.length > 0) {
-        var remaining = Math.max(0, total - manualSum);
-        var baseShare = Math.floor(remaining / autoTags.length);
-        var remainder = remaining % autoTags.length;
-
-        autoTags.forEach(function (t, idx) {
-          amounts[t] = baseShare + (idx < remainder ? 1 : 0);
+      var remaining = total - explicitSum;
+      if (unspecifiedTags.length > 0) {
+        var baseShare = Math.floor(remaining / unspecifiedTags.length);
+        var remainder = remaining - (baseShare * unspecifiedTags.length);
+        unspecifiedTags.forEach(function (t, idx) {
+          allocations[t] = baseShare + (idx < remainder ? 1 : 0);
         });
       }
 
       return {
-        amounts: amounts,
-        manualSum: manualSum,
-        autoCount: autoTags.length,
-        isOver: isOver
+        valid: true,
+        allocations: allocations,
+        explicitSum: explicitSum,
+        unspecifiedCount: unspecifiedTags.length,
+        remainingForAuto: remaining
       };
     },
 
-    /**
-     * 既存の支出レコードからタグ別の確定金額マップを取得（過去データ互換）
-     */
-    getExpenseTagAmountsMap: function (expense) {
-      var total = Math.max(0, Math.round(Number(expense.amount) || 0));
-      var tags = Array.isArray(expense.tags) ? expense.tags : [];
-      if (tags.length === 0) return {};
-      if (tags.length === 1) {
-        var single = {};
-        single[tags[0]] = total;
-        return single;
+    getTodayLocal: function () {
+      var now = new Date();
+      var y = now.getFullYear();
+      var m = now.getMonth() + 1;
+      var d = now.getDate();
+      var dows = ["日", "月", "火", "水", "木", "金", "土"];
+      var ym = y + "-" + String(m).padStart(2, "0");
+      var dateStr = ym + "-" + String(d).padStart(2, "0");
+      return {
+        year: y,
+        month: m,
+        day: d,
+        ym: ym,
+        dateStr: dateStr,
+        dowLabel: dows[now.getDay()]
+      };
+    },
+
+    addDays: function (dateStr, delta) {
+      var p = String(dateStr).split("-");
+      var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + delta);
+      return (
+        dt.getFullYear() + "-" +
+        String(dt.getMonth() + 1).padStart(2, "0") + "-" +
+        String(dt.getDate()).padStart(2, "0")
+      );
+    },
+
+    getMondayOfWeek: function (dateStr) {
+      var p = String(dateStr).split("-");
+      var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+      var day = dt.getDay();
+      var diff = day === 0 ? -6 : 1 - day;
+      return Store.addDays(dateStr, diff);
+    },
+
+    getDaysInMonth: function (ym) {
+      var p = String(ym).split("-");
+      return new Date(Number(p[0]), Number(p[1]), 0).getDate();
+    },
+
+    getMonthRange: function (ym) {
+      var days = Store.getDaysInMonth(ym);
+      return {
+        start: ym + "-01",
+        end: ym + "-" + String(days).padStart(2, "0"),
+        daysInMonth: days
+      };
+    },
+
+    getFixedTotal: function () {
+      return (Store.state.fixedItems || []).reduce(function (sum, it) {
+        return sum + (Number(it.amount) || 0);
+      }, 0);
+    },
+
+    getMonthlyDailyBudget: function (ym) {
+      return (Number(Store.state.dailyBudget) || 0) * Store.getDaysInMonth(ym);
+    },
+
+    getDailySpentOnDate: function (dateStr) {
+      return Store.expenses
+        .filter(function (e) { return e.source === "daily" && e.date === dateStr; })
+        .reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+    },
+
+    getSpecialSpentInMonth: function (ym) {
+      return Store.expenses
+        .filter(function (e) { return e.source === "special" && String(e.date || "").slice(0, 7) === ym; })
+        .reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+    },
+
+    getSpecialTankAdjustment: function (ym) {
+      var map = Store.state.specialTankAdjustmentByYm || {};
+      return Number(map[ym]) || 0;
+    },
+
+    getSpecialTankBalance: function (ym) {
+      var base = Number(Store.state.specialMonthly) || 0;
+      var adj = Store.getSpecialTankAdjustment(ym);
+      var spent = Store.getSpecialSpentInMonth(ym);
+      return base + adj - spent;
+    },
+
+    computeRingSavingsBalance: function () {
+      var base = Number(Store.state.ringBase) || 0;
+      var closings = Store.state.monthlyClosings || {};
+      var confirmedSum = Object.keys(closings).reduce(function (sum, k) {
+        var rec = closings[k];
+        if (rec && rec.confirmedAt) {
+          return sum + (Number(rec.savingsAmount) || 0);
+        }
+        return sum;
+      }, 0);
+      return base + confirmedSum;
+    },
+
+    getTagColor: function (tag) {
+      var hash = 0;
+      var str = String(tag || "");
+      for (var i = 0; i < str.length; i++) {
+        hash = str.charCodeAt(i) + ((hash << 5) - hash);
       }
-      if (expense.tag
+      var idx = Math.abs(hash) % C.PIE_PALETTE.length;
+      return C.PIE_PALETTE[idx];
+    },
+
+    createEmptyDraft: function () {
+      var pool = (Store.state.tagsBySource && Store.state.tagsBySource.daily) || [];
+      return {
+        source: "daily",
+        paymentMethod: "三井住友",
+        amount: "",
+        memo: "",
+        selectedTags: pool.length > 0 ? [pool[0]] : [],
+        tagAmounts: {}
+      };
+    },
+
+    saveLocalOnly: function () {
+      try {
+        localStorage.setItem(C.STORAGE_KEYS.EXPENSES, JSON.stringify(Store.expenses));
+        localStorage.setItem(C.STORAGE_KEYS.STATE, JSON.stringify(Store.state));
+        localStorage.setItem(C.STORAGE_KEYS.WISHLIST, JSON.stringify(Store.wishlist));
+        localStorage.setItem(C.STORAGE_KEYS.PENDING_QUEUE, JSON.stringify(Store.pendingQueue));
+      } catch (e) {}
+    },
+
+    enqueueGasAction: function (payload) {
+      Store.pendingQueue.push(payload);
+      Store.saveLocalOnly();
+      Store.flushPendingQueue();
+    },
+
+    flushPendingQueue: function () {
+      var url = C.GAS_WEB_APP_URL;
+      if (!url || url.indexOf("YOUR_GAS_DEPLOYMENT_ID") !== -1) {
+        Store.setSyncBadge("dirty", "GAS未設定");
+        return Promise.resolve();
+      }
+      if (Store.pendingQueue.length === 0) return Promise.resolve();
+
+      Store.setSyncBadge("syncing", "同期中...");
+      var nextItem = Store.pendingQueue[0];
+
+      return fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(nextItem)
+      })
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          if (!data || data.ok === false) throw new Error((data && data.error) || "GAS error");
+          Store.pendingQueue.shift();
+          Store.saveLocalOnly();
+          if (Store.pendingQueue.length > 0) {
+            return Store.flushPendingQueue();
+          } else {
+            Store.setSyncBadge("", "シート同期済");
+          }
+        })
+        .catch(function () {
+          Store.setSyncBadge("error", "オフライン（待機" + Store.pendingQueue.length + "件）");
+        });
+    },
+
+    loadInitialData: function (onComplete) {
+      var url = C.GAS_WEB_APP_URL;
+      if (!url || url.indexOf("YOUR_GAS_DEPLOYMENT_ID") !== -1) {
+        Store.setSyncBadge("dirty", "ローカル保存");
+        if (onComplete) onComplete();
+        return;
+      }
+
+      Store.setSyncBadge("syncing", "読込中...");
+      var fetchUrl = url + (url.indexOf("?") === -1 ? "?" : "&") + "action=getAll&t=" + Date.now();
+
+      fetch(fetchUrl, { method: "GET", redirect: "follow" })
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          if (!data || data.ok === false) throw new Error("Invalid GAS response");
+          if (Array.isArray(data.expenses)) {
+            Store.expenses = data.expenses;
+          }
+          if (data.state && typeof data.state === "object") {
+            Store.state = Object.assign(cloneDefaultState(), data.state);
+            Store.state.fixedItems = Store.normalizeFixedItems(Store.state.fixedItems);
+          }
+          if (Array.isArray(data.wishlist)) {
+            Store.wishlist = data.wishlist;
+          }
+          Store.saveLocalOnly();
+          if (Store.pendingQueue.length > 0) {
+            Store.flushPendingQueue();
+          } else {
+            Store.setSyncBadge("", "シート同期済");
+          }
+          if (onComplete) onComplete();
+        })
+        .catch(function () {
+          Store.setSyncBadge("error", "オフライン");
+          if (onComplete) onComplete();
+        });
+    },
+
+    syncDailySnapshotIfNeeded: function () {
+      var today = Store.getTodayLocal();
+      var snapKey = "kakeibo_pop_last_snap_v1";
+      if (localStorage.getItem(snapKey) === today.dateStr) return;
+
+      var dailySpent = Store.getDailySpentOnDate(today.dateStr);
+      var specialSpent = Store.expenses
+        .filter(function (e) { return e.source === "special" && e.date === today.dateStr; })
+        .reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+      var advanceSpent = Store.expenses
+        .filter(function (e) { return e.source === "advance" && e.date === today.dateStr; })
+        .reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+
+      localStorage.setItem(snapKey, today.dateStr);
+      Store.enqueueGasAction({
+        action: "upsertSnapshot",
+        snapshot: {
+          date: today.dateStr,
+          dailySpent: dailySpent,
+          dailyBudget: Number(Store.state.dailyBudget) || 0,
+          specialSpent: specialSpent,
+          advanceSpent: advanceSpent,
+          specialTankBalance: Store.getSpecialTankBalance(today.ym),
+          ringSavingsBalance: Store.computeRingSavingsBalance()
+        }
+      });
+    }
+  };
+
+  App.Store = Store;
+})();

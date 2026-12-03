@@ -3,8 +3,8 @@ window.KakeiboApp = window.KakeiboApp || {};
 window.KakeiboApp.Config = {
   GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbzLh-zBNzFya8iFlLyMVRaNEgvq4kSSmiYGU9sJiQpc7ovlFLhVgywI6sy5W1BINo9MVA/exec",
   USERS: [
-    { id: "me", label: "自分" },
-    { id: "partner", label: "パートナー" }
+    { id: "me", label: "Na!" },
+    { id: "partner", label: "Hi!" }
   ],
   STORAGE_KEYS: {
     AUTH: "kakeibo_pop_auth_v1",

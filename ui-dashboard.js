@@ -17,6 +17,59 @@
     }
   }
 
+  function resetDrafts() {
+    entryDrafts = [S.createEmptyDraft()];
+    editingExpenseId = null;
+    editDraft = null;
+  }
+
+  function buildBurdenBoxHtml(scope, payer, burdenType, totalAmount, burdenAmounts, attrPrefix, rowIdx) {
+    if (scope !== "shared") return "";
+    var rowAttr = typeof rowIdx === "number" ? ' data-row-idx="' + rowIdx + '"' : "";
+    var meLabel = S.getUserLabel("me");
+    var ptLabel = S.getUserLabel("partner");
+    var map = (burdenAmounts && typeof burdenAmounts === "object") ? burdenAmounts : {};
+    var res = S.resolveBurdenAllocations(totalAmount, "shared", burdenType || "split", map);
+
+    var splitInputsHtml = "";
+    if ((burdenType || "split") === "split") {
+      var rawMe = map.me !== undefined && map.me !== null ? String(map.me) : "";
+      var rawPt = map.partner !== undefined && map.partner !== null ? String(map.partner) : "";
+      var phMe = rawMe === "" ? ("自動 " + res.allocations.me) : "0";
+      var phPt = rawPt === "" ? ("自動 " + res.allocations.partner) : "0";
+      var noteText = !res.valid
+        ? "負担合計が支払額と一致していません"
+        : "空欄は半額／残額を自動計算";
+      var noteCls = !res.valid ? "tag-split-note error" : "tag-split-note";
+
+      splitInputsHtml =
+        '<div style="margin-top:8px;">' +
+        '<div class="tag-split-header"><span>割り勘の負担額</span><span class="' + noteCls + '">' + S.escapeHtml(noteText) + '</span></div>' +
+        '<div class="tag-split-row"><span class="tag-split-name">' + S.escapeHtml(meLabel) + '</span>' +
+        '<input type="number" inputmode="numeric" class="tag-split-input ' + attrPrefix + '-burden-amt"' + rowAttr + ' data-buser="me" placeholder="' + S.escapeHtml(phMe) + '" value="' + S.escapeHtml(rawMe) + '" /></div>' +
+        '<div class="tag-split-row"><span class="tag-split-name">' + S.escapeHtml(ptLabel) + '</span>' +
+        '<input type="number" inputmode="numeric" class="tag-split-input ' + attrPrefix + '-burden-amt"' + rowAttr + ' data-buser="partner" placeholder="' + S.escapeHtml(phPt) + '" value="' + S.escapeHtml(rawPt) + '" /></div>' +
+        '</div>';
+    }
+
+    return (
+      '<div class="tag-split-box burden-box"' + rowAttr + '>' +
+      '<div class="tag-split-header"><span>支払った人</span></div>' +
+      '<div class="scope-toggle" style="margin-bottom:8px;">' +
+      '<button type="button" class="payment-chip-btn ' + (payer === "me" ? "selected" : "") + ' ' + attrPrefix + '-payer-btn"' + rowAttr + ' data-payer="me">' + S.escapeHtml(meLabel) + '</button>' +
+      '<button type="button" class="payment-chip-btn ' + (payer === "partner" ? "selected" : "") + ' ' + attrPrefix + '-payer-btn"' + rowAttr + ' data-payer="partner">' + S.escapeHtml(ptLabel) + '</button>' +
+      '</div>' +
+      '<div class="tag-split-header"><span>費用負担</span></div>' +
+      '<div class="source-toggle" style="margin-bottom:0;">' +
+      '<button type="button" class="payment-chip-btn ' + (burdenType === "me" ? "selected" : "") + ' ' + attrPrefix + '-btype-btn"' + rowAttr + ' data-btype="me">' + S.escapeHtml(meLabel) + 'のみ</button>' +
+      '<button type="button" class="payment-chip-btn ' + (burdenType === "partner" ? "selected" : "") + ' ' + attrPrefix + '-btype-btn"' + rowAttr + ' data-btype="partner">' + S.escapeHtml(ptLabel) + 'のみ</button>' +
+      '<button type="button" class="payment-chip-btn ' + ((burdenType || "split") === "split" ? "selected" : "") + ' ' + attrPrefix + '-btype-btn"' + rowAttr + ' data-btype="split">割り勘</button>' +
+      '</div>' +
+      splitInputsHtml +
+      '</div>'
+    );
+  }
+
   function buildTagSplitBoxHtml(tags, totalAmount, tagAmountsMap, attrPrefix, rowIdx) {
     if (!Array.isArray(tags) || tags.length < 2) return "";
     var map = (tagAmountsMap && typeof tagAmountsMap === "object") ? tagAmountsMap : {};
@@ -53,7 +106,7 @@
     }).join("");
 
     return (
-      '<div class="tag-split-box"' + rowAttr + '>' +
+      '<div class="tag-split-box tag-only-box"' + rowAttr + '>' +
       '<div class="tag-split-header">' +
       '<span>タグ別内訳（空欄は残額を均等按分）</span>' +
       '<span class="' + noteCls + '">' + S.escapeHtml(noteText) + '</span>' +
@@ -68,13 +121,12 @@
     if (!draft) return;
     var rowEl = document.querySelector('.entry-row[data-row-idx="' + rowIdx + '"]');
     if (!rowEl) return;
-    var box = rowEl.querySelector(".tag-split-box");
+
+    var box = rowEl.querySelector(".tag-only-box");
     var html = buildTagSplitBoxHtml(draft.selectedTags, draft.amount, draft.tagAmounts, "draft", rowIdx);
     if (!html) {
       if (box) box.remove();
-      return;
-    }
-    if (box) {
+    } else if (box) {
       var activeTag = document.activeElement && document.activeElement.getAttribute("data-tag");
       box.outerHTML = html;
       bindSplitInputsForDraft(rowEl, rowIdx);
@@ -84,6 +136,22 @@
           targetInp.focus();
           var vLen = targetInp.value.length;
           targetInp.setSelectionRange(vLen, vLen);
+        }
+      }
+    }
+
+    var bBox = rowEl.querySelector(".burden-box");
+    var bHtml = buildBurdenBoxHtml(draft.scope, draft.payer, draft.burdenType, draft.amount, draft.burdenAmounts, "draft", rowIdx);
+    if (bBox && bHtml) {
+      var activeBUser = document.activeElement && document.activeElement.getAttribute("data-buser");
+      bBox.outerHTML = bHtml;
+      bindBurdenEventsForDraft(rowEl, rowIdx);
+      if (activeBUser) {
+        var bInp = rowEl.querySelector('.draft-burden-amt[data-buser="' + activeBUser + '"]');
+        if (bInp) {
+          bInp.focus();
+          var bl = bInp.value.length;
+          bInp.setSelectionRange(bl, bl);
         }
       }
     }
@@ -99,6 +167,37 @@
           delete entryDrafts[rowIdx].tagAmounts[tName];
         } else {
           entryDrafts[rowIdx].tagAmounts[tName] = inp.value;
+        }
+        refreshDraftSplitBox(rowIdx);
+      });
+    });
+  }
+
+  function bindBurdenEventsForDraft(scopeEl, rowIdx) {
+    scopeEl.querySelectorAll(".draft-payer-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (!entryDrafts[rowIdx]) return;
+        entryDrafts[rowIdx].payer = btn.getAttribute("data-payer");
+        renderEntryRows();
+      });
+    });
+    scopeEl.querySelectorAll(".draft-btype-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (!entryDrafts[rowIdx]) return;
+        entryDrafts[rowIdx].burdenType = btn.getAttribute("data-btype");
+        entryDrafts[rowIdx].burdenAmounts = {};
+        renderEntryRows();
+      });
+    });
+    scopeEl.querySelectorAll(".draft-burden-amt").forEach(function (inp) {
+      inp.addEventListener("input", function () {
+        if (!entryDrafts[rowIdx]) return;
+        var u = inp.getAttribute("data-buser");
+        if (!entryDrafts[rowIdx].burdenAmounts) entryDrafts[rowIdx].burdenAmounts = {};
+        if (inp.value === "") {
+          delete entryDrafts[rowIdx].burdenAmounts[u];
+        } else {
+          entryDrafts[rowIdx].burdenAmounts[u] = inp.value;
         }
         refreshDraftSplitBox(rowIdx);
       });
@@ -154,23 +253,17 @@
       spBadge.textContent = specialPct + "%";
       spBadge.className = "progress-pct-badge" + (specialPct > 100 ? " over" : specialPct >= 80 ? " warn" : "");
     }
-
     var spPeriod = document.getElementById("monthlySpecialPeriodText");
-    if (spPeriod) {
-      spPeriod.textContent = today.year + "年" + today.month + "月（" + monthRange.start.slice(5) + "〜" + monthRange.end.slice(5) + "）";
-    }
+    if (spPeriod) spPeriod.textContent = today.year + "年" + today.month + "月（" + monthRange.start.slice(5) + "〜" + monthRange.end.slice(5) + "）";
     var spBudget = document.getElementById("monthlySpecialBudgetText");
     if (spBudget) spBudget.textContent = "枠：" + S.formatYen(specialTotalCapacity);
-
     var spSpent = document.getElementById("monthlySpecialSpentText");
     if (spSpent) spSpent.textContent = "使用：" + S.formatYen(specialSpent);
-
     var spBar = document.getElementById("monthlySpecialBar");
     if (spBar) {
       spBar.style.width = specialBarPct + "%";
       spBar.className = "graphic-bar-fill " + (specialSpent > specialTotalCapacity ? "over-fill" : "special-fill");
     }
-
     var spRemainPill = document.getElementById("monthlySpecialRemainPill");
     if (spRemainPill) {
       if (specialBalance >= 0) {
@@ -186,12 +279,8 @@
     var thisSun = S.addDays(thisMon, 6);
     var weeklyBudget = (Number(S.state.dailyBudget) || 0) * 7;
     var weeklyDailySpent = S.expenses
-      .filter(function (e) {
-        return e.source === "daily" && e.date >= thisMon && e.date <= thisSun;
-      })
-      .reduce(function (sum, e) {
-        return sum + (Number(e.amount) || 0);
-      }, 0);
+      .filter(function (e) { return e.source === "daily" && e.date >= thisMon && e.date <= thisSun; })
+      .reduce(function (sum, e) { return sum + S.getMyShareAmount(e); }, 0);
     var weeklyRemain = weeklyBudget - weeklyDailySpent;
     var weeklyPct = weeklyBudget > 0 ? Math.round((weeklyDailySpent / weeklyBudget) * 100) : 0;
     var weeklyBarPct = weeklyBudget > 0 ? Math.min(100, Math.max(0, (weeklyDailySpent / weeklyBudget) * 100)) : 0;
@@ -201,22 +290,17 @@
       wkBadge.textContent = weeklyPct + "%";
       wkBadge.className = "progress-pct-badge" + (weeklyPct > 100 ? " over" : weeklyPct >= 80 ? " warn" : "");
     }
-
     var wkPeriod = document.getElementById("weeklyDailyPeriodText");
     if (wkPeriod) wkPeriod.textContent = "月〜日（" + thisMon.slice(5) + "〜" + thisSun.slice(5) + "）";
-
     var wkBudget = document.getElementById("weeklyDailyBudgetText");
     if (wkBudget) wkBudget.textContent = "枠：" + S.formatYen(weeklyBudget);
-
     var wkSpent = document.getElementById("weeklyDailySpentText");
     if (wkSpent) wkSpent.textContent = "使用：" + S.formatYen(weeklyDailySpent);
-
     var wkBar = document.getElementById("weeklyDailyBar");
     if (wkBar) {
       wkBar.style.width = weeklyBarPct + "%";
       wkBar.className = "graphic-bar-fill " + (weeklyDailySpent > weeklyBudget ? "over-fill" : "weekly-fill");
     }
-
     var wkRemainPill = document.getElementById("weeklyDailyRemainPill");
     if (wkRemainPill) {
       if (weeklyRemain >= 0) {
@@ -236,10 +320,8 @@
 
     var tankLbl = document.getElementById("specialTankCardLabel");
     if (tankLbl) tankLbl.textContent = today.month + "月 特別費タンク残高";
-
     var tankVal = document.getElementById("specialTankVal");
     if (tankVal) tankVal.textContent = S.formatYen(balance);
-
     var tankSub = document.getElementById("specialTankSub");
     if (tankSub) {
       tankSub.textContent = "月初 " + S.formatYen(S.state.specialMonthly) + " ＋ 日曜週次調整 " + S.formatSignedYen(adj);
@@ -253,7 +335,6 @@
 
     var ringVal = document.getElementById("ringSavingsVal");
     if (ringVal) ringVal.textContent = S.formatYen(ringBal);
-
     var ringSub = document.getElementById("ringSavingsSub");
     if (ringSub) ringSub.textContent = "基本設定 " + S.formatSignedYen(autoRing) + " / 月";
   }
@@ -261,20 +342,16 @@
   function renderPeriodReport() {
     var win = getPeriodWindow();
     var dailyBudgetPerDay = Number(S.state.dailyBudget) || 0;
-    var daysCount = 1;
-    if (currentPeriod === "week") {
-      daysCount = 7;
-    } else if (currentPeriod === "month") {
-      daysCount = win.daysInMonth || 30;
-    }
+    var daysCount = currentPeriod === "week" ? 7 : (currentPeriod === "month" ? (win.daysInMonth || 30) : 1);
     var budget = dailyBudgetPerDay * daysCount;
 
     var dailySpent = 0;
     var advanceSpent = 0;
     S.expenses.forEach(function (e) {
       if (e.date >= win.start && e.date <= win.end) {
-        if (e.source === "daily") dailySpent += Number(e.amount) || 0;
-        if (e.source === "advance") advanceSpent += Number(e.amount) || 0;
+        var myAmt = S.getMyShareAmount(e);
+        if (e.source === "daily") dailySpent += myAmt;
+        if (e.source === "advance") advanceSpent += myAmt;
       }
     });
 
@@ -294,14 +371,10 @@
 
     var rangeLbl = document.getElementById("periodRangeLabel");
     if (rangeLbl) rangeLbl.textContent = win.label;
-
     var gauge = document.getElementById("periodGauge");
     if (gauge) gauge.style.width = pct + "%";
-
     var spentText = document.getElementById("periodSpentText");
-    if (spentText) {
-      spentText.textContent = "日常支出：" + S.formatYen(dailySpent) + " / 予算 " + S.formatYen(budget);
-    }
+    if (spentText) spentText.textContent = "日常支出：" + S.formatYen(dailySpent) + " / 予算 " + S.formatYen(budget);
 
     var pill = document.getElementById("periodRemainPill");
     if (pill) {
@@ -352,11 +425,10 @@
     var monthSpecialTotal = 0;
     S.expenses.forEach(function (e) {
       if (e.source === "special" && String(e.date || "").slice(0, 7) === ym) {
-        var amt = Number(e.amount) || 0;
+        var amt = S.getMyShareAmount(e);
+        if (amt <= 0) return;
         monthSpecialTotal += amt;
-        if (!dayMap[e.date]) {
-          dayMap[e.date] = { amount: 0, memos: [] };
-        }
+        if (!dayMap[e.date]) dayMap[e.date] = { amount: 0, memos: [] };
         dayMap[e.date].amount += amt;
         var labelText = e.memo || (Array.isArray(e.tags) && e.tags[0]) || "特別費";
         dayMap[e.date].memos.push(labelText);
@@ -368,34 +440,25 @@
       '<div class="weekly-breakdown-title">' +
       '<span>' + m + '月の特別費カレンダー（使用計：' + S.formatYen(monthSpecialTotal) + '）</span>' +
       '<span style="color:#BE123C;">タンク残：' + S.formatYen(tankRemain) + '</span>' +
-      '</div>' +
-      '<div class="special-cal-grid">';
+      '</div><div class="special-cal-grid">';
 
-    var dows = ["日", "月", "火", "水", "木", "金", "土"];
-    dows.forEach(function (dLabel) {
+    ["日", "月", "火", "水", "木", "金", "土"].forEach(function (dLabel) {
       html += '<div class="special-cal-dow">' + dLabel + '</div>';
     });
-
     for (var b = 0; b < firstDow; b++) {
       html += '<div class="special-cal-cell empty"></div>';
     }
-
     for (var dayNum = 1; dayNum <= daysInMonth; dayNum++) {
       var dStr = ym + "-" + String(dayNum).padStart(2, "0");
       var info = dayMap[dStr];
-      var cls = "special-cal-cell";
-      if (dStr === todayStr) cls += " is-today";
-      if (info && info.amount > 0) cls += " has-special";
-
-      html += '<div class="' + cls + '">';
-      html += '<div class="special-cal-day">' + dayNum + '</div>';
+      var cls = "special-cal-cell" + (dStr === todayStr ? " is-today" : "") + (info && info.amount > 0 ? " has-special" : "");
+      html += '<div class="' + cls + '"><div class="special-cal-day">' + dayNum + '</div>';
       if (info && info.amount > 0) {
         html += '<div class="special-cal-amt">' + S.formatYen(info.amount) + '</div>';
         html += '<div class="special-cal-memo">' + S.escapeHtml(info.memos.join("・")) + '</div>';
       }
       html += '</div>';
     }
-
     html += '</div>';
     box.innerHTML = html;
   }
@@ -438,13 +501,11 @@
       var pct = Math.min(100, Math.round((r.spent / maxScale) * 100));
       var isOver = r.spent > dailyBudgetPerDay;
       var diffCls = r.diff >= 0 ? "plus" : "minus";
-      var diffText = S.formatSignedYen(r.diff);
-
       html +=
         '<div class="week-day-row">' +
         '<span class="week-day-label' + (r.dateStr === todayStr ? " is-today" : "") + '">' + S.escapeHtml(r.label) + '</span>' +
         '<div class="week-day-bar-wrap"><div class="week-day-bar-fill' + (isOver ? " is-over" : "") + '" style="width:' + pct + '%;"></div></div>' +
-        '<div class="week-day-right"><span>' + S.formatYen(r.spent) + '</span><span class="week-day-diff ' + diffCls + '">' + diffText + '</span></div>' +
+        '<div class="week-day-right"><span>' + S.formatYen(r.spent) + '</span><span class="week-day-diff ' + diffCls + '">' + S.formatSignedYen(r.diff) + '</span></div>' +
         '</div>';
     });
 
@@ -456,34 +517,44 @@
     var wrap = document.getElementById("entryRowsContainer");
     if (!wrap) return;
 
+    var pms = S.getPaymentMethods();
+
     wrap.innerHTML = entryDrafts.map(function (draft, index) {
+      var scope = draft.scope === "shared" ? "shared" : "personal";
       var source = draft.source || "daily";
       var pm = S.normalizePaymentMethod(draft.paymentMethod);
       var availableTags = (S.state.tagsBySource && S.state.tagsBySource[source]) || [];
       var selectedTags = Array.isArray(draft.selectedTags) ? draft.selectedTags : [];
       if (!draft.tagAmounts) draft.tagAmounts = {};
+      if (!draft.burdenAmounts) draft.burdenAmounts = {};
 
-      var paymentChipsHtml = C.PAYMENT_METHODS.map(function (methodName) {
+      var paymentChipsHtml = pms.map(function (methodName) {
         var isSel = pm === methodName;
         return (
           '<button type="button" class="payment-chip-btn ' + (isSel ? "selected" : "") +
           '" data-row-idx="' + index + '" data-payment="' + S.escapeHtml(methodName) + '">' +
-          S.escapeHtml(methodName) +
-          '</button>'
+          S.escapeHtml(methodName) + '</button>'
         );
       }).join("");
 
       var tagChipsHtml = availableTags.map(function (tagName) {
         var isSel = selectedTags.indexOf(tagName) !== -1;
-        var selClass = isSel ? "selected-" + source : "";
         return (
-          '<button type="button" class="tag-chip-btn ' + selClass +
+          '<button type="button" class="tag-chip-btn ' + (isSel ? "selected-" + source : "") +
           '" data-row-idx="' + index + '" data-tag="' + S.escapeHtml(tagName) + '">' +
-          S.escapeHtml(tagName) +
-          '</button>'
+          S.escapeHtml(tagName) + '</button>'
         );
       }).join("");
 
+      var burdenBoxHtml = buildBurdenBoxHtml(
+        scope,
+        draft.payer || S.currentUser || "me",
+        draft.burdenType || "split",
+        draft.amount,
+        draft.burdenAmounts,
+        "draft",
+        index
+      );
       var splitBoxHtml = buildTagSplitBoxHtml(selectedTags, draft.amount, draft.tagAmounts, "draft", index);
 
       return (
@@ -494,20 +565,25 @@
           ? '<button type="button" class="remove-row-btn" data-row-idx="' + index + '">削除</button>'
           : '') +
         '</div>' +
+        '<div class="scope-toggle">' +
+        '<button type="button" class="scope-btn ' + (scope === "personal" ? "active-personal" : "") + '" data-row-idx="' + index + '" data-scope="personal">個人（非公開）</button>' +
+        '<button type="button" class="scope-btn ' + (scope === "shared" ? "active-shared" : "") + '" data-row-idx="' + index + '" data-scope="shared">家計（二人で共有）</button>' +
+        '</div>' +
         '<div class="source-toggle">' +
         '<button type="button" class="source-btn ' + (source === "daily" ? "active-daily" : "") + '" data-row-idx="' + index + '" data-source="daily">日常予算</button>' +
         '<button type="button" class="source-btn ' + (source === "special" ? "active-special" : "") + '" data-row-idx="' + index + '" data-source="special">特別費タンク</button>' +
         '<button type="button" class="source-btn ' + (source === "advance" ? "active-advance" : "") + '" data-row-idx="' + index + '" data-source="advance">立替経費</button>' +
         '</div>' +
         '<div class="big-input-group">' +
-        '<label class="big-label">支払い方法（未選択時は三井住友）</label>' +
+        '<label class="big-label">支払い方法</label>' +
         '<div class="payment-toggle">' + paymentChipsHtml + '</div>' +
         '</div>' +
         '<div class="big-input-group">' +
         '<label class="big-label">金額（円）</label>' +
         '<input type="number" inputmode="numeric" class="amount-input draft-amount" data-row-idx="' + index + '" placeholder="0" value="' + S.escapeHtml(draft.amount) + '" />' +
         '</div>' +
-        '<div class="big-input-group">' +
+        burdenBoxHtml +
+        '<div class="big-input-group" style="margin-top:10px;">' +
         '<label class="big-label">メモ</label>' +
         '<input type="text" class="memo-input draft-memo" data-row-idx="' + index + '" placeholder="例：ランチ、コーヒー、電車" value="' + S.escapeHtml(draft.memo) + '" />' +
         '</div>' +
@@ -530,6 +606,19 @@
       });
     });
 
+    wrap.querySelectorAll(".scope-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var idx = Number(btn.getAttribute("data-row-idx"));
+        if (!entryDrafts[idx]) return;
+        entryDrafts[idx].scope = btn.getAttribute("data-scope");
+        if (entryDrafts[idx].scope === "shared") {
+          entryDrafts[idx].payer = entryDrafts[idx].payer || S.currentUser || "me";
+          entryDrafts[idx].burdenType = entryDrafts[idx].burdenType || "split";
+        }
+        renderEntryRows();
+      });
+    });
+
     wrap.querySelectorAll(".source-btn").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var idx = Number(btn.getAttribute("data-row-idx"));
@@ -543,7 +632,7 @@
       });
     });
 
-    wrap.querySelectorAll(".payment-chip-btn").forEach(function (btn) {
+    wrap.querySelectorAll(".payment-chip-btn[data-payment]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var idx = Number(btn.getAttribute("data-row-idx"));
         var pm = btn.getAttribute("data-payment");
@@ -592,6 +681,7 @@
     wrap.querySelectorAll(".entry-row").forEach(function (rowEl) {
       var idx = Number(rowEl.getAttribute("data-row-idx"));
       bindSplitInputsForDraft(rowEl, idx);
+      bindBurdenEventsForDraft(rowEl, idx);
     });
   }
 
@@ -605,13 +695,12 @@
     if (!editDraft) return;
     var editBox = document.querySelector("#historyList .edit-box");
     if (!editBox) return;
-    var box = editBox.querySelector(".tag-split-box");
+
+    var box = editBox.querySelector(".tag-only-box");
     var html = buildTagSplitBoxHtml(editDraft.tags, editDraft.amount, editDraft.tagAmounts, "edit");
     if (!html) {
       if (box) box.remove();
-      return;
-    }
-    if (box) {
+    } else if (box) {
       var activeTag = document.activeElement && document.activeElement.getAttribute("data-tag");
       box.outerHTML = html;
       bindSplitInputsForEdit(editBox);
@@ -624,6 +713,22 @@
         }
       }
     }
+
+    var bBox = editBox.querySelector(".burden-box");
+    var bHtml = buildBurdenBoxHtml(editDraft.scope, editDraft.payer, editDraft.burdenType, editDraft.amount, editDraft.burdenAmounts, "edit");
+    if (bBox && bHtml) {
+      var activeBUser = document.activeElement && document.activeElement.getAttribute("data-buser");
+      bBox.outerHTML = bHtml;
+      bindBurdenEventsForEdit(editBox);
+      if (activeBUser) {
+        var bInp = editBox.querySelector('.edit-burden-amt[data-buser="' + activeBUser + '"]');
+        if (bInp) {
+          bInp.focus();
+          var bl = bInp.value.length;
+          bInp.setSelectionRange(bl, bl);
+        }
+      }
+    }
   }
 
   function bindSplitInputsForEdit(editBoxEl) {
@@ -632,11 +737,36 @@
         if (!editDraft) return;
         var tName = inp.getAttribute("data-tag");
         if (!editDraft.tagAmounts) editDraft.tagAmounts = {};
-        if (inp.value === "") {
-          delete editDraft.tagAmounts[tName];
-        } else {
-          editDraft.tagAmounts[tName] = inp.value;
-        }
+        if (inp.value === "") delete editDraft.tagAmounts[tName];
+        else editDraft.tagAmounts[tName] = inp.value;
+        refreshEditSplitBox();
+      });
+    });
+  }
+
+  function bindBurdenEventsForEdit(editBoxEl) {
+    editBoxEl.querySelectorAll(".edit-payer-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (!editDraft) return;
+        editDraft.payer = btn.getAttribute("data-payer");
+        renderHistory();
+      });
+    });
+    editBoxEl.querySelectorAll(".edit-btype-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (!editDraft) return;
+        editDraft.burdenType = btn.getAttribute("data-btype");
+        editDraft.burdenAmounts = {};
+        renderHistory();
+      });
+    });
+    editBoxEl.querySelectorAll(".edit-burden-amt").forEach(function (inp) {
+      inp.addEventListener("input", function () {
+        if (!editDraft) return;
+        var u = inp.getAttribute("data-buser");
+        if (!editDraft.burdenAmounts) editDraft.burdenAmounts = {};
+        if (inp.value === "") delete editDraft.burdenAmounts[u];
+        else editDraft.burdenAmounts[u] = inp.value;
         refreshEditSplitBox();
       });
     });
@@ -662,17 +792,19 @@
       return;
     }
 
+    var pms = S.getPaymentMethods();
     var visible = sorted.slice(0, historyDisplayLimit);
 
     listEl.innerHTML = visible.map(function (item) {
       var isEditing = String(editingExpenseId) === String(item.id);
       if (isEditing && editDraft) {
+        var dScope = editDraft.scope === "shared" ? "shared" : "personal";
         var dSource = editDraft.source || "daily";
         var dPm = S.normalizePaymentMethod(editDraft.paymentMethod);
         var dTags = Array.isArray(editDraft.tags) ? editDraft.tags : [];
         var pool = (S.state.tagsBySource && S.state.tagsBySource[dSource]) || [];
 
-        var editPmChips = C.PAYMENT_METHODS.map(function (mName) {
+        var editPmChips = pms.map(function (mName) {
           return (
             '<button type="button" class="payment-chip-btn ' + (dPm === mName ? "selected" : "") +
             '" data-edit-pm="' + S.escapeHtml(mName) + '">' + S.escapeHtml(mName) + '</button>'
@@ -687,12 +819,24 @@
           );
         }).join("");
 
+        var editBurdenHtml = buildBurdenBoxHtml(
+          dScope,
+          editDraft.payer || S.currentUser || "me",
+          editDraft.burdenType || "split",
+          editDraft.amount,
+          editDraft.burdenAmounts,
+          "edit"
+        );
         var editSplitHtml = buildTagSplitBoxHtml(dTags, editDraft.amount, editDraft.tagAmounts, "edit");
 
         return (
-          '<div class="history-item">' +
-          '<div class="edit-box">' +
-          '<span class="edit-sub-label" style="margin-top:0;">区分</span>' +
+          '<div class="history-item"><div class="edit-box">' +
+          '<span class="edit-sub-label" style="margin-top:0;">公開範囲</span>' +
+          '<div class="scope-toggle" style="margin-bottom:8px;">' +
+          '<button type="button" class="scope-btn ' + (dScope === "personal" ? "active-personal" : "") + '" data-edit-scope="personal">個人（非公開）</button>' +
+          '<button type="button" class="scope-btn ' + (dScope === "shared" ? "active-shared" : "") + '" data-edit-scope="shared">家計（二人で共有）</button>' +
+          '</div>' +
+          '<span class="edit-sub-label">区分</span>' +
           '<div class="source-toggle" style="margin-bottom:8px;">' +
           '<button type="button" class="source-btn ' + (dSource === "daily" ? "active-daily" : "") + '" data-edit-source="daily">日常予算</button>' +
           '<button type="button" class="source-btn ' + (dSource === "special" ? "active-special" : "") + '" data-edit-source="special">特別費タンク</button>' +
@@ -704,6 +848,7 @@
           '<div><span class="edit-sub-label">日付</span><input type="date" class="edit-input" id="editDateInput" value="' + S.escapeHtml(editDraft.date || "") + '" /></div>' +
           '<div><span class="edit-sub-label">金額（円）</span><input type="number" inputmode="numeric" class="edit-input" id="editAmountInput" value="' + S.escapeHtml(String(editDraft.amount || "")) + '" /></div>' +
           '</div>' +
+          editBurdenHtml +
           '<span class="edit-sub-label">メモ</span>' +
           '<input type="text" class="edit-input" id="editMemoInput" placeholder="メモ" value="' + S.escapeHtml(editDraft.memo || "") + '" />' +
           '<span class="edit-sub-label">タグ（複数選択で内訳入力可）</span>' +
@@ -712,15 +857,13 @@
           '<div class="edit-actions">' +
           '<button type="button" class="edit-cancel-btn" id="cancelEditBtn">キャンセル</button>' +
           '<button type="button" class="edit-save-btn" data-id="' + S.escapeHtml(item.id) + '">保存</button>' +
-          '</div>' +
-          '</div>' +
-          '</div>'
+          '</div></div></div>'
         );
       }
 
       var source = item.source || "daily";
       var tagClass = source === "special" ? "tag-special" : (source === "advance" ? "tag-advance" : "tag-daily");
-      var pm = S.normalizePaymentMethod(item.paymentMethod);
+      var pm = item.paymentMethod || "三井住友";
       var itemTags = Array.isArray(item.tags) ? item.tags : [];
       var resolved = S.resolveTagAllocations(item.amount, itemTags, item.tagAmounts);
       var tagsHtml = itemTags.map(function (t) {
@@ -730,16 +873,30 @@
         return '<span class="tag-badge-chip">' + S.escapeHtml(t + subAmt) + '</span>';
       }).join("");
 
+      var sharedBadge = "";
+      var shareNote = "";
+      if (item.scope === "shared") {
+        sharedBadge = '<span class="shared-badge-chip">家計</span>';
+        var bRes = S.resolveBurdenAllocations(item.amount, "shared", item.burdenType, item.burdenAmounts, item.owner).allocations;
+        shareNote =
+          '<div style="font-size:11px;font-weight:700;color:#9A3412;margin-top:2px;">支払：' +
+          S.escapeHtml(S.getUserLabel(item.payer || item.owner)) +
+          ' ／ 負担：' + S.escapeHtml(S.getUserLabel("me")) + ' ' + S.formatYen(bRes.me) +
+          '・' + S.escapeHtml(S.getUserLabel("partner")) + ' ' + S.formatYen(bRes.partner) + '</div>';
+      }
+
       return (
         '<div class="history-item">' +
         '<div class="history-main">' +
         '<div class="history-top">' +
+        sharedBadge +
         '<span class="tag-pill ' + tagClass + '">' + getSourceLabel(source) + '</span>' +
         '<span class="payment-badge-chip">' + S.escapeHtml(pm) + '</span>' +
         tagsHtml +
         '<span class="history-date">' + S.escapeHtml(item.date || "") + '</span>' +
         '</div>' +
         '<div class="history-memo">' + S.escapeHtml(item.memo || "(メモなし)") + '</div>' +
+        shareNote +
         '</div>' +
         '<div class="history-right">' +
         '<span class="history-amount">' + S.formatYen(item.amount) + '</span>' +
@@ -776,6 +933,11 @@
             }
           });
         }
+        var clonedBurden = {};
+        if (target.burdenAmounts && typeof target.burdenAmounts === "object") {
+          if (target.burdenAmounts.me !== undefined) clonedBurden.me = String(target.burdenAmounts.me);
+          if (target.burdenAmounts.partner !== undefined) clonedBurden.partner = String(target.burdenAmounts.partner);
+        }
         editDraft = {
           id: target.id,
           date: target.date || S.getTodayLocal().dateStr,
@@ -784,7 +946,12 @@
           source: target.source || "daily",
           paymentMethod: S.normalizePaymentMethod(target.paymentMethod),
           tags: Array.isArray(target.tags) ? target.tags.slice() : [],
-          tagAmounts: clonedTagAmounts
+          tagAmounts: clonedTagAmounts,
+          owner: target.owner || S.currentUser || "me",
+          scope: target.scope === "shared" ? "shared" : "personal",
+          payer: target.payer || target.owner || S.currentUser || "me",
+          burdenType: target.burdenType || "split",
+          burdenAmounts: clonedBurden
         };
         renderHistory();
       });
@@ -827,7 +994,17 @@
     var activeEditBox = listEl.querySelector(".edit-box");
     if (activeEditBox) {
       bindSplitInputsForEdit(activeEditBox);
+      bindBurdenEventsForEdit(activeEditBox);
     }
+
+    listEl.querySelectorAll("[data-edit-scope]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (!editDraft) return;
+        syncEditInputsToDraft();
+        editDraft.scope = btn.getAttribute("data-edit-scope");
+        renderHistory();
+      });
+    });
 
     listEl.querySelectorAll("[data-edit-source]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -859,9 +1036,8 @@
         var arr = editDraft.tags || [];
         if (!editDraft.tagAmounts) editDraft.tagAmounts = {};
         var pos = arr.indexOf(tName);
-        if (pos === -1) {
-          arr.push(tName);
-        } else {
+        if (pos === -1) arr.push(tName);
+        else {
           arr.splice(pos, 1);
           delete editDraft.tagAmounts[tName];
         }
@@ -892,14 +1068,16 @@
           return;
         }
 
+        var bRes = S.resolveBurdenAllocations(nextAmt, editDraft.scope, editDraft.burdenType, editDraft.burdenAmounts, editDraft.owner);
+        if (!bRes.valid) {
+          window.alert("割り勘の負担合計が支払額（" + S.formatYen(nextAmt) + "）と一致していません。");
+          return;
+        }
+
         var nextTags = Array.isArray(editDraft.tags) ? editDraft.tags.slice() : [];
         var splitRes = S.resolveTagAllocations(nextAmt, nextTags, editDraft.tagAmounts);
         if (!splitRes.valid) {
-          if (splitRes.reason === "over_total") {
-            window.alert("タグの内訳合計（" + S.formatYen(splitRes.explicitSum) + "）が支払額（" + S.formatYen(nextAmt) + "）を超えています。");
-          } else {
-            window.alert("全タグの内訳合計（" + S.formatYen(splitRes.explicitSum) + "）が支払額（" + S.formatYen(nextAmt) + "）と一致していません。");
-          }
+          window.alert("タグ内訳の合計が支払額（" + S.formatYen(nextAmt) + "）と一致していません。");
           return;
         }
 
@@ -910,6 +1088,10 @@
         target.paymentMethod = S.normalizePaymentMethod(editDraft.paymentMethod);
         target.tags = nextTags;
         target.tagAmounts = nextTags.length >= 2 ? splitRes.allocations : {};
+        target.scope = editDraft.scope === "shared" ? "shared" : "personal";
+        target.payer = target.scope === "shared" ? (editDraft.payer || target.owner || "me") : (target.owner || "me");
+        target.burdenType = target.scope === "shared" ? (editDraft.burdenType || "split") : (target.owner || "me");
+        target.burdenAmounts = bRes.allocations;
 
         editingExpenseId = null;
         editDraft = null;
@@ -946,6 +1128,7 @@
   function handleSubmitExpenses() {
     initDrafts();
     var today = S.getTodayLocal();
+    var uid = S.currentUser || "me";
     var validEntries = [];
     var validationError = "";
 
@@ -953,14 +1136,16 @@
       if (validationError) return;
       var amt = Math.round(Number(d.amount) || 0);
       if (amt > 0) {
+        var scope = d.scope === "shared" ? "shared" : "personal";
+        var bRes = S.resolveBurdenAllocations(amt, scope, d.burdenType || "split", d.burdenAmounts, uid);
+        if (!bRes.valid) {
+          validationError = "支払い" + (idx + 1) + "：割り勘の負担合計が支払額（" + S.formatYen(amt) + "）と一致していません。";
+          return;
+        }
         var tags = Array.isArray(d.selectedTags) ? d.selectedTags.slice() : [];
         var splitRes = S.resolveTagAllocations(amt, tags, d.tagAmounts);
         if (!splitRes.valid) {
-          if (splitRes.reason === "over_total") {
-            validationError = "支払い" + (idx + 1) + "：タグ内訳の合計（" + S.formatYen(splitRes.explicitSum) + "）が支払額（" + S.formatYen(amt) + "）を超えています。";
-          } else {
-            validationError = "支払い" + (idx + 1) + "：全タグの内訳合計（" + S.formatYen(splitRes.explicitSum) + "）が支払額（" + S.formatYen(amt) + "）と一致していません。";
-          }
+          validationError = "支払い" + (idx + 1) + "：タグ内訳の合計が支払額（" + S.formatYen(amt) + "）と一致していません。";
           return;
         }
         validEntries.push({
@@ -972,6 +1157,11 @@
           paymentMethod: S.normalizePaymentMethod(d.paymentMethod),
           tags: tags,
           tagAmounts: tags.length >= 2 ? splitRes.allocations : {},
+          owner: uid,
+          scope: scope,
+          payer: scope === "shared" ? (d.payer || uid) : uid,
+          burdenType: scope === "shared" ? (d.burdenType || "split") : uid,
+          burdenAmounts: bRes.allocations,
           createdAt: Date.now()
         });
       }
@@ -981,23 +1171,15 @@
       window.alert(validationError);
       return;
     }
-
     if (validEntries.length === 0) {
       window.alert("金額を1円以上入力してください。");
       return;
     }
 
-    validEntries.forEach(function (ent) {
-      S.expenses.push(ent);
-    });
-
+    validEntries.forEach(function (ent) { S.expenses.push(ent); });
     entryDrafts = [S.createEmptyDraft()];
     S.saveLocalOnly();
-    S.enqueueGasAction({
-      action: "addExpenses",
-      expenses: validEntries
-    });
-
+    S.enqueueGasAction({ action: "addExpenses", expenses: validEntries });
     App.renderAll();
 
     var hasSpecial = validEntries.some(function (x) { return x.source === "special"; });
@@ -1007,33 +1189,13 @@
     var tankRemain = S.getSpecialTankBalance(today.ym);
 
     if (hasDaily && dailyRemain < 0) {
-      showCheerPopup(
-        "daily_over",
-        "記録おつかれさま！",
-        "今日はちょっとオーバーだけど、ちゃんと記録できてえらい！",
-        "今日の日常残り：" + S.formatYen(dailyRemain)
-      );
+      showCheerPopup("daily_over", "記録おつかれさま！", "今日はちょっとオーバーだけど、ちゃんと記録できてえらい！", "今日の日常残り：" + S.formatYen(dailyRemain));
     } else if (hasSpecial && !hasDaily) {
-      showCheerPopup(
-        "special",
-        "特別費を記録したよ！",
-        "楽しいことに使えたかな？タンク残高もバッチリ管理中！",
-        "今月の特別費タンク残り：" + S.formatYen(tankRemain)
-      );
+      showCheerPopup("special", "特別費を記録したよ！", "楽しいことに使えたかな？タンク残高もバッチリ管理中！", "今月の特別費タンク残り：" + S.formatYen(tankRemain));
     } else if (!hasDaily && !hasSpecial) {
-      showCheerPopup(
-        "advance",
-        "立替経費を記録！",
-        "立替分もしっかりメモ完了！回収忘れ防止だね！",
-        "日常予算にはカウントされていません"
-      );
+      showCheerPopup("advance", "立替経費を記録！", "立替分もしっかりメモ完了！回収忘れ防止だね！", "日常予算にはカウントされていません");
     } else {
-      showCheerPopup(
-        "daily_ok",
-        "ナイス記録！",
-        "予算内でバッチリ！この調子でいこう！",
-        "今日の日常予算の残り：" + S.formatYen(dailyRemain)
-      );
+      showCheerPopup("daily_ok", "ナイス記録！", "予算内でバッチリ！この調子でいこう！", "今日の日常予算の残り：" + S.formatYen(dailyRemain));
     }
   }
 
@@ -1053,22 +1215,9 @@
     }
 
     var prevBtn = document.getElementById("prevPeriodBtn");
-    if (prevBtn) {
-      prevBtn.addEventListener("click", function () {
-        periodOffset -= 1;
-        renderPeriodReport();
-      });
-    }
-
+    if (prevBtn) prevBtn.addEventListener("click", function () { periodOffset -= 1; renderPeriodReport(); });
     var nextBtn = document.getElementById("nextPeriodBtn");
-    if (nextBtn) {
-      nextBtn.addEventListener("click", function () {
-        if (periodOffset < 0) {
-          periodOffset += 1;
-          renderPeriodReport();
-        }
-      });
-    }
+    if (nextBtn) nextBtn.addEventListener("click", function () { if (periodOffset < 0) { periodOffset += 1; renderPeriodReport(); } });
 
     var addRowBtn = document.getElementById("addRowBtn");
     if (addRowBtn) {
@@ -1079,19 +1228,14 @@
     }
 
     var submitBtn = document.getElementById("submitExpensesBtn");
-    if (submitBtn) {
-      submitBtn.addEventListener("click", handleSubmitExpenses);
-    }
+    if (submitBtn) submitBtn.addEventListener("click", handleSubmitExpenses);
 
     var popupBackdrop = document.getElementById("popupBackdrop");
-    if (popupBackdrop) {
-      popupBackdrop.addEventListener("click", function () {
-        popupBackdrop.classList.remove("show");
-      });
-    }
+    if (popupBackdrop) popupBackdrop.addEventListener("click", function () { popupBackdrop.classList.remove("show"); });
   }
 
   App.DashboardUI = {
+    resetDrafts: resetDrafts,
     renderBudgetGraphics: renderBudgetGraphics,
     renderStockCards: renderStockCards,
     renderPeriodReport: renderPeriodReport,

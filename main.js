@@ -1,8 +1,10 @@
 (function () {
   var App = window.KakeiboApp;
+  var C = App.Config;
   var S = App.Store;
 
-  var TAB_IDS = ["dashboard", "archive", "cardcheck", "wishlist", "settings"];
+  var TAB_IDS = ["dashboard", "household", "archive", "cardcheck", "wishlist", "settings"];
+  var selectedAuthUser = "me";
 
   function renderHeaderDate() {
     var today = S.getTodayLocal();
@@ -10,9 +12,14 @@
     if (el) {
       el.textContent = today.year + "年" + today.month + "月" + today.day + "日（" + today.dowLabel + "）";
     }
+    var userPill = document.getElementById("currentUserPill");
+    if (userPill) {
+      userPill.textContent = S.currentUser ? S.getUserLabel(S.currentUser) : "未ログイン";
+    }
   }
 
   function evaluateWeeklyTankSettlement() {
+    if (!S.currentUser) return;
     var today = S.getTodayLocal();
     var thisMon = S.getMondayOfWeek(today.dateStr);
     var prevSun = S.addDays(thisMon, -1);
@@ -32,8 +39,7 @@
       var weekSpent = 0;
 
       for (var i = 0; i < 7; i++) {
-        var dStr = S.addDays(weekMon, i);
-        weekSpent += S.getDailySpentOnDate(dStr);
+        weekSpent += S.getDailySpentOnDate(S.addDays(weekMon, i));
       }
 
       var diff = weekBudget - weekSpent;
@@ -67,25 +73,97 @@
 
     TAB_IDS.forEach(function (id) {
       var sec = document.getElementById("tab-" + id);
-      if (sec) {
-        sec.style.display = id === targetTab ? "block" : "none";
-      }
+      if (sec) sec.style.display = id === targetTab ? "block" : "none";
     });
 
     App.renderAll();
   }
 
+  function renderAuthUserButtons() {
+    var wrap = document.getElementById("authUserToggle");
+    if (!wrap) return;
+    wrap.innerHTML = (C.USERS || []).map(function (u) {
+      var cls = u.id === selectedAuthUser ? "scope-btn active-personal" : "scope-btn";
+      return '<button type="button" class="' + cls + '" data-auth-user="' + S.escapeHtml(u.id) + '">' + S.escapeHtml(u.label) + '</button>';
+    }).join("");
+
+    wrap.querySelectorAll("[data-auth-user]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        selectedAuthUser = btn.getAttribute("data-auth-user");
+        renderAuthUserButtons();
+      });
+    });
+  }
+
+  function openAuthModal(errMsg) {
+    var backdrop = document.getElementById("authBackdrop");
+    var errEl = document.getElementById("authErrorMsg");
+    var pinInp = document.getElementById("authPinInput");
+    if (!backdrop) return;
+    selectedAuthUser = S.currentUser || "me";
+    renderAuthUserButtons();
+    if (errEl) errEl.textContent = errMsg || "";
+    if (pinInp) pinInp.value = "";
+    backdrop.classList.add("show");
+  }
+
+  function closeAuthModal() {
+    var backdrop = document.getElementById("authBackdrop");
+    if (backdrop) backdrop.classList.remove("show");
+  }
+
+  function startSession() {
+    if (App.DashboardUI && App.DashboardUI.resetDrafts) App.DashboardUI.resetDrafts();
+    evaluateWeeklyTankSettlement();
+    App.renderAll();
+
+    S.loadInitialData(
+      function () {
+        closeAuthModal();
+        if (App.DashboardUI && App.DashboardUI.resetDrafts) App.DashboardUI.resetDrafts();
+        evaluateWeeklyTankSettlement();
+        App.renderAll();
+        S.syncDailySnapshotIfNeeded();
+      },
+      function (errMsg) {
+        S.clearAuth();
+        openAuthModal(errMsg);
+      }
+    );
+  }
+
   function bindMainNavigation() {
     var nav = document.getElementById("mainTabsNav");
-    if (!nav) return;
+    if (nav) {
+      nav.addEventListener("click", function (ev) {
+        var btn = ev.target.closest(".main-tab-btn");
+        if (!btn) return;
+        var targetTab = btn.getAttribute("data-tab");
+        if (targetTab) switchMainTab(targetTab);
+      });
+    }
 
-    nav.addEventListener("click", function (ev) {
-      var btn = ev.target.closest(".main-tab-btn");
-      if (!btn) return;
-      var targetTab = btn.getAttribute("data-tab");
-      if (!targetTab) return;
-      switchMainTab(targetTab);
-    });
+    var userPill = document.getElementById("currentUserPill");
+    if (userPill) {
+      userPill.addEventListener("click", function () {
+        openAuthModal("");
+      });
+    }
+
+    var authSubmit = document.getElementById("authSubmitBtn");
+    if (authSubmit) {
+      authSubmit.addEventListener("click", function () {
+        var pinInp = document.getElementById("authPinInput");
+        var pin = String((pinInp && pinInp.value) || "").trim();
+        if (!pin) {
+          var errEl = document.getElementById("authErrorMsg");
+          if (errEl) errEl.textContent = "PINコードを入力してください。";
+          return;
+        }
+        S.setAuth(selectedAuthUser, pin);
+        startSession();
+      });
+    }
   }
 
   App.renderAll = function () {
@@ -100,6 +178,7 @@
     }
 
     if (App.TabsUI) {
+      if (App.TabsUI.renderHousehold) App.TabsUI.renderHousehold();
       if (App.TabsUI.renderArchive) App.TabsUI.renderArchive();
       if (App.TabsUI.renderCardCheck) App.TabsUI.renderCardCheck();
       if (App.TabsUI.renderWishlist) App.TabsUI.renderWishlist();
@@ -112,13 +191,11 @@
     if (App.DashboardUI && App.DashboardUI.bindEvents) App.DashboardUI.bindEvents();
     if (App.TabsUI && App.TabsUI.bindEvents) App.TabsUI.bindEvents();
 
-    evaluateWeeklyTankSettlement();
-    App.renderAll();
-
-    S.loadInitialData(function () {
-      evaluateWeeklyTankSettlement();
+    if (S.loadAuth()) {
+      startSession();
+    } else {
       App.renderAll();
-      S.syncDailySnapshotIfNeeded();
-    });
+      openAuthModal("");
+    }
   });
 })();

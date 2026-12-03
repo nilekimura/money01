@@ -13,7 +13,7 @@
     <header class="app-header">
       <h1 class="app-title">家計簿 <span class="title-pill">POP</span></h1>
       <div class="header-right">
-        <button type="button" class="user-pill" id="currentUserPill">自分</button>
+        <button type="button" class="user-pill" id="currentUserPill">Na!</button>
         <span class="sync-pill" id="syncStatusPill">ローカル保存</span>
         <div class="date-badge" id="todayDisplay"></div>
       </div>
@@ -23,7 +23,7 @@
       <button type="button" class="main-tab-btn active" data-tab="dashboard">ホーム</button>
       <button type="button" class="main-tab-btn" data-tab="household">家計</button>
       <button type="button" class="main-tab-btn" data-tab="archive">過去ログ</button>
-      <button type="button" class="main-tab-btn" data-tab="cardcheck">月次確定</button>
+      <button type="button" class="main-tab-btn" data-tab="cardcheck" id="cardcheckTabBtn">月次確定</button>
       <button type="button" class="main-tab-btn" data-tab="wishlist">欲しい物</button>
       <button type="button" class="main-tab-btn" data-tab="settings">全体設定</button>
     </nav>
@@ -74,7 +74,7 @@
           <div class="stock-sub" id="specialTankSub">月初に ¥40,000 リセット</div>
         </div>
         <div class="stock-card stock-ring">
-          <div class="stock-label">リング貯金</div>
+          <div class="stock-label" id="ringSavingsCardLabel">リング貯金</div>
           <div class="stock-value" id="ringSavingsVal">¥180,000</div>
           <div class="stock-sub" id="ringSavingsSub">基本設定 +¥57,240 / 月</div>
         </div>
@@ -154,7 +154,7 @@
             <button type="button" class="period-btn" data-gran="day">日</button>
           </div>
         </div>
-        <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
+        <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;" id="archiveDescText">
           日常／特別費タンク／立替経費、支払い方法別内訳、タグ別集計（立替除外）の円グラフを確認できます（共有支出は自分の負担額で集計）。
         </p>
         <div id="archiveListContainer"></div>
@@ -243,7 +243,7 @@
       </div>
 
       <div class="card">
-        <h2 class="card-heading"><span>タグ設定（日常・特別費タンク・立替経費）</span></h2>
+        <h2 class="card-heading"><span id="tagSettingsHeadingText">タグ設定（日常・特別費タンク・立替経費）</span></h2>
         <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
           追加したタグはスプレッドシートにも同期されます。チップをクリックすると削除できます。
         </p>
@@ -257,7 +257,7 @@
           </div>
         </div>
 
-        <div style="margin-bottom:14px;">
+        <div style="margin-bottom:14px;" id="specialTagSettingSection">
           <div class="big-label">特別費タンクタグ</div>
           <div class="tag-selector-wrap" id="settingsSpecialTagsList"></div>
           <div class="tag-manage-row">
@@ -266,7 +266,7 @@
           </div>
         </div>
 
-        <div>
+        <div id="advanceTagSettingSection">
           <div class="big-label">立替経費タグ</div>
           <div class="tag-selector-wrap" id="settingsAdvanceTagsList"></div>
           <div class="tag-manage-row">
@@ -279,7 +279,7 @@
       <div class="card">
         <h2 class="card-heading"><span>固定費の内訳（項目の編集・追加・家計共有）</span></h2>
         <p style="font-size:13px;color:var(--ink-sub);margin:0 0 10px;">
-          「家計」をONにした項目は「家計」タブでパートナーにも共有表示されます。
+          「家計ON」にした項目は「家計」タブで相手にも共有表示されます。
         </p>
         <div class="field-grid" id="fixedItemsList"></div>
         <div class="tag-manage-row" style="margin-top:10px;">
@@ -292,7 +292,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="borrowSettingsCard">
         <h2 class="card-heading"><span>借り（MS / MB / PP / MO）</span></h2>
         <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
           手動入力メモ用（全体の集計・予算・貯金には反映されません）。
@@ -318,7 +318,7 @@
       </div>
 
       <div class="card">
-        <h2 class="card-heading"><span>収入・予算・リング貯金設定</span></h2>
+        <h2 class="card-heading"><span id="budgetSettingsHeadingText">収入・予算・リング貯金設定</span></h2>
         <div class="field-grid">
           <div class="field-row">
             <span class="field-label">手取り月収</span>
@@ -333,18 +333,29 @@
             <input type="number" class="small-num-input" id="specialMonthlyInput" />
           </div>
           <div class="field-row">
-            <span class="field-label">リング貯金 基準残高</span>
+            <span class="field-label" id="ringBaseFieldLabel">リング貯金 基準残高</span>
             <input type="number" class="small-num-input" id="ringBaseInput" />
           </div>
         </div>
 
         <div class="summary-banner">
-          <div class="summary-banner-title">毎月リング貯金に回る金額（基本設定ベース）</div>
+          <div class="summary-banner-title" id="autoRingBannerTitle">毎月リング貯金に回る金額（基本設定ベース）</div>
           <div class="summary-banner-val" id="autoRingMonthlyText">¥57,240 / 月</div>
         </div>
 
         <button type="button" class="save-settings-btn" id="saveSettingsBtn">変更を保存（スプレッドシートに同期）</button>
         <button type="button" class="reset-btn" id="resetDefaultsBtn">初期設定に戻す</button>
+      </div>
+
+      <div class="card">
+        <h2 class="card-heading"><span>暗証番号（PIN）の変更</span></h2>
+        <p style="font-size:13px;color:var(--ink-sub);margin:0 0 10px;">
+          現在ログイン中のアカウント（<strong id="pinChangeUserLabel">Na!</strong>）の暗証番号を変更します。
+        </p>
+        <div class="tag-manage-row">
+          <input type="password" inputmode="numeric" class="tag-add-input" id="newPinSettingInput" placeholder="新しい暗証番号を入力" />
+          <button type="button" class="tag-add-btn" id="changePinBtn">変更する</button>
+        </div>
       </div>
     </section>
   </div>
@@ -364,9 +375,9 @@
   <div class="popup-backdrop" id="authBackdrop" role="dialog" aria-modal="true">
     <div class="popup-card auth-card">
       <div class="popup-badge">アカウント切替・ログイン</div>
-      <p class="popup-msg" style="font-size:18px;margin-bottom:12px;">使うアカウントを選んでPINを入力</p>
+      <p class="popup-msg" style="font-size:18px;margin-bottom:12px;">アカウントを選んで暗証番号を入力</p>
       <div class="scope-toggle" id="authUserToggle" style="margin-bottom:12px;"></div>
-      <input type="password" inputmode="numeric" class="memo-input" id="authPinInput" placeholder="PINコードを入力" style="text-align:center;font-size:20px;letter-spacing:0.2em;margin-bottom:8px;" />
+      <input type="password" inputmode="numeric" class="memo-input" id="authPinInput" placeholder="暗証番号を入力" style="text-align:center;font-size:20px;letter-spacing:0.2em;margin-bottom:8px;" />
       <div class="auth-error-msg" id="authErrorMsg"></div>
       <button type="button" class="save-settings-btn" id="authSubmitBtn" style="margin-top:8px;">ログインする</button>
     </div>

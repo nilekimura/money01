@@ -11,7 +11,10 @@
     });
 
     if (filtered.length === 0) {
-      return '<div class="pie-wrap-box"><div style="font-size:12px;font-weight:800;color:var(--ink-sub);">立替経費を除いた支出データがありません（円グラフ）</div></div>';
+      var emptyMsg = S.isPartner()
+        ? "支出データがありません（円グラフ）"
+        : "立替経費を除いた支出データがありません（円グラフ）";
+      return '<div class="pie-wrap-box"><div style="font-size:12px;font-weight:800;color:var(--ink-sub);">' + emptyMsg + '</div></div>';
     }
 
     var tagTotals = {};
@@ -39,7 +42,7 @@
       .sort(function (a, b) { return b.amount - a.amount; });
 
     if (entries.length === 0 || grandTotal <= 0) {
-      return '<div class="pie-wrap-box"><div style="font-size:12px;font-weight:800;color:var(--ink-sub);">立替経費を除いた支出データがありません（円グラフ）</div></div>';
+      return '<div class="pie-wrap-box"><div style="font-size:12px;font-weight:800;color:var(--ink-sub);">支出データがありません（円グラフ）</div></div>';
     }
 
     var cx = 56, cy = 56, r = 46, currentAngle = -Math.PI / 2, svgPaths = "";
@@ -72,9 +75,13 @@
       );
     }).join("");
 
+    var pieHeaderTitle = (useMyShareOnly && S.isPartner())
+      ? "支出タグ内訳（計 " + S.formatYen(grandTotal) + "）"
+      : "支出タグ内訳（立替経費除外・計 " + S.formatYen(grandTotal) + "）";
+
     return (
       '<div class="pie-wrap-box">' +
-      '<div style="width:100%;font-size:12px;font-weight:900;color:var(--ink-main);">支出タグ内訳（立替経費除外・計 ' + S.formatYen(grandTotal) + '）</div>' +
+      '<div style="width:100%;font-size:12px;font-weight:900;color:var(--ink-main);">' + pieHeaderTitle + '</div>' +
       '<div class="pie-chart-row">' +
       '<svg width="112" height="112" viewBox="0 0 112 112" aria-label="支出タグ円グラフ">' + svgPaths + '</svg>' +
       '<div class="pie-legend-list">' + legendHtml + '</div>' +
@@ -173,7 +180,7 @@
       buildPieChartHtml(sharedExpenses, false);
 
     if (allSharedFixed.length === 0) {
-      fixedList.innerHTML = '<div style="color:var(--ink-sub);font-size:13px;">全体設定で固定費の「家計」をONにするとここに表示されます。</div>';
+      fixedList.innerHTML = '<div style="color:var(--ink-sub);font-size:13px;">全体設定で固定費の「家計ON」にするとここに表示されます。</div>';
     } else {
       fixedList.innerHTML = allSharedFixed.map(function (it) {
         return (
@@ -213,9 +220,21 @@
 
   function renderArchive() {
     var container = document.getElementById("archiveListContainer");
+    var descEl = document.getElementById("archiveDescText");
+    var isPt = S.isPartner();
+
+    if (descEl) {
+      descEl.textContent = isPt
+        ? "日常／特別費タンク、支払い方法別内訳、タグ別集計の円グラフを確認できます（共有支出は自分の負担額で集計）。"
+        : "日常／特別費タンク／立替経費、支払い方法別内訳、タグ別集計（立替除外）の円グラフを確認できます（共有支出は自分の負担額で集計）。";
+    }
     if (!container) return;
 
-    var myItems = S.expenses.filter(function (e) { return S.getMyShareAmount(e) > 0; });
+    var myItems = S.expenses.filter(function (e) {
+      if (isPt && e.source === "advance") return false;
+      return S.getMyShareAmount(e) > 0;
+    });
+
     if (myItems.length === 0) {
       container.innerHTML = '<div style="color:var(--ink-sub);font-size:14px;">まだ過去ログがありません。</div>';
       return;
@@ -276,14 +295,21 @@
         );
       }).join("");
 
+      var breakdownBoxesHtml = isPt
+        ? '<div class="breakdown-grid-3 cols-2">' +
+          '<div class="breakdown-box"><div class="breakdown-label">日常</div><div class="breakdown-val">' + S.formatYen(g.daily) + '</div></div>' +
+          '<div class="breakdown-box"><div class="breakdown-label">特別費タンク</div><div class="breakdown-val">' + S.formatYen(g.special) + '</div></div>' +
+          '</div>'
+        : '<div class="breakdown-grid-3">' +
+          '<div class="breakdown-box"><div class="breakdown-label">日常</div><div class="breakdown-val">' + S.formatYen(g.daily) + '</div></div>' +
+          '<div class="breakdown-box"><div class="breakdown-label">特別費タンク</div><div class="breakdown-val">' + S.formatYen(g.special) + '</div></div>' +
+          '<div class="breakdown-box"><div class="breakdown-label">立替経費</div><div class="breakdown-val">' + S.formatYen(g.advance) + '</div></div>' +
+          '</div>';
+
       return (
         '<div class="group-card">' +
         '<div class="group-header"><span class="group-title">' + S.escapeHtml(g.label) + '</span><span class="group-total">合計 ' + S.formatYen(g.total) + '</span></div>' +
-        '<div class="breakdown-grid-3">' +
-        '<div class="breakdown-box"><div class="breakdown-label">日常</div><div class="breakdown-val">' + S.formatYen(g.daily) + '</div></div>' +
-        '<div class="breakdown-box"><div class="breakdown-label">特別費タンク</div><div class="breakdown-val">' + S.formatYen(g.special) + '</div></div>' +
-        '<div class="breakdown-box"><div class="breakdown-label">立替経費</div><div class="breakdown-val">' + S.formatYen(g.advance) + '</div></div>' +
-        '</div>' +
+        breakdownBoxesHtml +
         buildPaymentSummaryHtml(g.items) +
         buildPieChartHtml(g.items, true) +
         '<details><summary style="cursor:pointer;font-size:13px;font-weight:800;color:var(--ink-sub);margin-top:6px;">明細を表示（' + g.items.length + '件）</summary><div style="margin-top:8px;">' + rowsHtml + '</div></details>' +
@@ -378,6 +404,7 @@
   }
 
   function renderCardCheck() {
+    if (S.isPartner()) return;
     populateClosingMonths();
     var sel = document.getElementById("closingMonthSelect");
     var ym = sel ? sel.value : S.getTodayLocal().ym;
@@ -534,11 +561,42 @@
 
   function renderSettings() {
     var today = S.getTodayLocal();
+    var isPt = S.isPartner();
+    var savLabel = S.getSavingsLabel();
+
     var income = Number(S.state.income) || 0;
     var fixedTotal = S.getFixedTotal();
     var monthlyDailyBudget = S.getMonthlyDailyBudget(today.ym);
     var specialMonthly = Number(S.state.specialMonthly) || 0;
     var autoRing = income - fixedTotal - monthlyDailyBudget - specialMonthly;
+
+    var borrowCard = document.getElementById("borrowSettingsCard");
+    if (borrowCard) borrowCard.style.display = isPt ? "none" : "";
+
+    var advTagSec = document.getElementById("advanceTagSettingSection");
+    if (advTagSec) advTagSec.style.display = isPt ? "none" : "";
+
+    var spTagSec = document.getElementById("specialTagSettingSection");
+    if (spTagSec) spTagSec.style.marginBottom = isPt ? "0" : "14px";
+
+    var tagHead = document.getElementById("tagSettingsHeadingText");
+    if (tagHead) {
+      tagHead.textContent = isPt
+        ? "タグ設定（日常・特別費タンク）"
+        : "タグ設定（日常・特別費タンク・立替経費）";
+    }
+
+    var budHead = document.getElementById("budgetSettingsHeadingText");
+    if (budHead) budHead.textContent = "収入・予算・" + savLabel + "設定";
+
+    var ringFieldLbl = document.getElementById("ringBaseFieldLabel");
+    if (ringFieldLbl) ringFieldLbl.textContent = savLabel + " 基準残高";
+
+    var bannerTitle = document.getElementById("autoRingBannerTitle");
+    if (bannerTitle) bannerTitle.textContent = "毎月" + savLabel + "に回る金額（基本設定ベース）";
+
+    var pinUserLbl = document.getElementById("pinChangeUserLabel");
+    if (pinUserLbl) pinUserLbl.textContent = S.getUserLabel(S.currentUser || "me");
 
     var flowInc = document.getElementById("flowIncomeText");
     if (flowInc) flowInc.textContent = S.formatYen(income);
@@ -547,7 +605,7 @@
       { label: "固定費", val: Math.max(0, fixedTotal), color: "#38BDF8" },
       { label: "日常予算(" + S.getDaysInMonth(today.ym) + "日)", val: Math.max(0, monthlyDailyBudget), color: "#14B8A6" },
       { label: "特別費タンク", val: Math.max(0, specialMonthly), color: "#FF6B6B" },
-      { label: "リング貯金枠", val: Math.max(0, autoRing), color: "#A855F7" }
+      { label: savLabel + "枠", val: Math.max(0, autoRing), color: "#A855F7" }
     ];
     var totalForBar = Math.max(income, segments.reduce(function (s, x) { return s + x.val; }, 0), 1);
 
@@ -567,7 +625,9 @@
     renderPaymentMethodSettings();
     renderTagSettingsChips("daily", "settingsDailyTagsList");
     renderTagSettingsChips("special", "settingsSpecialTagsList");
-    renderTagSettingsChips("advance", "settingsAdvanceTagsList");
+    if (!isPt) {
+      renderTagSettingsChips("advance", "settingsAdvanceTagsList");
+    }
 
     var fixedListEl = document.getElementById("fixedItemsList");
     if (fixedListEl) {
@@ -627,10 +687,12 @@
     var ftDisp = document.getElementById("fixedTotalDisplay");
     if (ftDisp) ftDisp.textContent = S.formatYen(fixedTotal);
 
-    document.querySelectorAll("[data-borrow]").forEach(function (inp) {
-      var key = inp.getAttribute("data-borrow");
-      inp.value = Number((S.state.borrow && S.state.borrow[key]) || 0);
-    });
+    if (!isPt) {
+      document.querySelectorAll("[data-borrow]").forEach(function (inp) {
+        var key = inp.getAttribute("data-borrow");
+        inp.value = Number((S.state.borrow && S.state.borrow[key]) || 0);
+      });
+    }
 
     var incInp = document.getElementById("incomeInput");
     var dBudInp = document.getElementById("dailyBudgetInput");
@@ -813,13 +875,41 @@
         S.state.dailyBudget = Number(document.getElementById("dailyBudgetInput").value) || 0;
         S.state.specialMonthly = Number(document.getElementById("specialMonthlyInput").value) || 0;
         S.state.ringBase = Number(document.getElementById("ringBaseInput").value) || 0;
-        document.querySelectorAll("[data-borrow]").forEach(function (inp) {
-          S.state.borrow[inp.getAttribute("data-borrow")] = Number(inp.value) || 0;
-        });
+
+        if (!S.isPartner()) {
+          document.querySelectorAll("[data-borrow]").forEach(function (inp) {
+            S.state.borrow[inp.getAttribute("data-borrow")] = Number(inp.value) || 0;
+          });
+        }
+
         S.saveLocalOnly();
         S.enqueueGasAction({ action: "updateState", state: S.state, wishlist: S.wishlist });
         App.renderAll();
         window.alert("設定を保存し、スプレッドシートと同期しました！");
+      });
+    }
+
+    var changePinBtn = document.getElementById("changePinBtn");
+    if (changePinBtn) {
+      changePinBtn.addEventListener("click", function () {
+        var inp = document.getElementById("newPinSettingInput");
+        var nextPin = String((inp && inp.value) || "").trim();
+        if (!nextPin) {
+          window.alert("新しい暗証番号を入力してください。");
+          return;
+        }
+        changePinBtn.disabled = true;
+        S.changeCurrentUserPin(nextPin)
+          .then(function () {
+            if (inp) inp.value = "";
+            window.alert(S.getUserLabel(S.currentUser || "me") + " の暗証番号を変更しました！");
+          })
+          .catch(function (err) {
+            window.alert("暗証番号の変更に失敗しました：" + (err && err.message ? err.message : ""));
+          })
+          .finally(function () {
+            changePinBtn.disabled = false;
+          });
       });
     }
 

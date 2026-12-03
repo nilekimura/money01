@@ -2,9 +2,11 @@
   var App = window.KakeiboApp;
   var S = App.Store;
 
+  var TAB_IDS = ["dashboard", "archive", "cardcheck", "wishlist", "settings"];
+
   function renderHeaderDate() {
     var today = S.getTodayLocal();
-    var el = document.getElementById("headerDateText");
+    var el = document.getElementById("todayDisplay");
     if (el) {
       el.textContent = today.year + "年" + today.month + "月" + today.day + "日（" + today.dowLabel + "）";
     }
@@ -58,8 +60,23 @@
     }
   }
 
+  function switchMainTab(targetTab) {
+    document.querySelectorAll("#mainTabsNav .main-tab-btn").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-tab") === targetTab);
+    });
+
+    TAB_IDS.forEach(function (id) {
+      var sec = document.getElementById("tab-" + id);
+      if (sec) {
+        sec.style.display = id === targetTab ? "block" : "none";
+      }
+    });
+
+    App.renderAll();
+  }
+
   function bindMainNavigation() {
-    var nav = document.getElementById("mainTabs");
+    var nav = document.getElementById("mainTabsNav");
     if (!nav) return;
 
     nav.addEventListener("click", function (ev) {
@@ -67,16 +84,7 @@
       if (!btn) return;
       var targetTab = btn.getAttribute("data-tab");
       if (!targetTab) return;
-
-      document.querySelectorAll("#mainTabs .main-tab-btn").forEach(function (b) {
-        b.classList.toggle("active", b === btn);
-      });
-
-      document.querySelectorAll(".tab-panel").forEach(function (panel) {
-        panel.classList.toggle("active", panel.id === "panel-" + targetTab);
-      });
-
-      App.renderAll();
+      switchMainTab(targetTab);
     });
   }
 

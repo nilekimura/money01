@@ -13,6 +13,7 @@
     <header class="app-header">
       <h1 class="app-title">家計簿 <span class="title-pill">POP</span></h1>
       <div class="header-right">
+        <button type="button" class="user-pill" id="currentUserPill">自分</button>
         <span class="sync-pill" id="syncStatusPill">ローカル保存</span>
         <div class="date-badge" id="todayDisplay"></div>
       </div>
@@ -20,6 +21,7 @@
 
     <nav class="main-tabs" id="mainTabsNav">
       <button type="button" class="main-tab-btn active" data-tab="dashboard">ホーム</button>
+      <button type="button" class="main-tab-btn" data-tab="household">家計</button>
       <button type="button" class="main-tab-btn" data-tab="archive">過去ログ</button>
       <button type="button" class="main-tab-btn" data-tab="cardcheck">月次確定</button>
       <button type="button" class="main-tab-btn" data-tab="wishlist">欲しい物</button>
@@ -119,6 +121,29 @@
       </div>
     </section>
 
+    <section id="tab-household" style="display:none;">
+      <div class="card">
+        <div class="period-header">
+          <h2 class="card-heading" style="margin:0;"><span>二人の家計（共有）</span></h2>
+          <select id="householdMonthSelect" class="month-select"></select>
+        </div>
+        <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
+          「家計（共有）」として記録した支出と、お互いが共有設定にした固定費のみ表示されます。個人のお金は表示されません。
+        </p>
+        <div id="householdSummaryArea"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-heading"><span>共有している固定費</span></h2>
+        <div id="householdFixedList"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-heading"><span>家計の支出明細</span><span id="householdItemCount" style="font-size:13px;color:var(--ink-sub);"></span></h2>
+        <div id="householdHistoryList"></div>
+      </div>
+    </section>
+
     <section id="tab-archive" style="display:none;">
       <div class="card">
         <div class="period-header">
@@ -130,7 +155,7 @@
           </div>
         </div>
         <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
-          日常／特別費タンク／立替経費、支払い方法別内訳、タグ別集計（立替除外）の円グラフを確認できます。
+          日常／特別費タンク／立替経費、支払い方法別内訳、タグ別集計（立替除外）の円グラフを確認できます（共有支出は自分の負担額で集計）。
         </p>
         <div id="archiveListContainer"></div>
       </div>
@@ -206,6 +231,18 @@
       </div>
 
       <div class="card">
+        <h2 class="card-heading"><span>支払い方法設定（アカウント別）</span></h2>
+        <p style="font-size:13px;color:var(--ink-sub);margin:0 0 10px;">
+          このアカウントで使う支払い方法を設定します。チップをクリックすると削除できます。
+        </p>
+        <div class="tag-selector-wrap" id="settingsPaymentMethodsList"></div>
+        <div class="tag-manage-row">
+          <input type="text" class="tag-add-input" id="newPaymentMethodInput" placeholder="例：楽天カード、Suica" />
+          <button type="button" class="tag-add-btn" id="addPaymentMethodBtn">追加</button>
+        </div>
+      </div>
+
+      <div class="card">
         <h2 class="card-heading"><span>タグ設定（日常・特別費タンク・立替経費）</span></h2>
         <p style="font-size:13px;color:var(--ink-sub);margin:0 0 12px;">
           追加したタグはスプレッドシートにも同期されます。チップをクリックすると削除できます。
@@ -240,7 +277,10 @@
       </div>
 
       <div class="card">
-        <h2 class="card-heading"><span>固定費の内訳（項目の編集・追加・実数値入力）</span></h2>
+        <h2 class="card-heading"><span>固定費の内訳（項目の編集・追加・家計共有）</span></h2>
+        <p style="font-size:13px;color:var(--ink-sub);margin:0 0 10px;">
+          「家計」をONにした項目は「家計」タブでパートナーにも共有表示されます。
+        </p>
         <div class="field-grid" id="fixedItemsList"></div>
         <div class="tag-manage-row" style="margin-top:10px;">
           <input type="text" class="tag-add-input" id="newFixedItemNameInput" placeholder="新しい固定費項目名（例：ジム、NHK）" />
@@ -318,6 +358,17 @@
       <p class="popup-msg" id="popupMsg">えらい！今日もちゃんと記録できたね！</p>
       <p class="popup-sub" id="popupSub">日常予算の残り：¥1,500</p>
       <div class="popup-hint">タップして閉じる</div>
+    </div>
+  </div>
+
+  <div class="popup-backdrop" id="authBackdrop" role="dialog" aria-modal="true">
+    <div class="popup-card auth-card">
+      <div class="popup-badge">アカウント切替・ログイン</div>
+      <p class="popup-msg" style="font-size:18px;margin-bottom:12px;">使うアカウントを選んでPINを入力</p>
+      <div class="scope-toggle" id="authUserToggle" style="margin-bottom:12px;"></div>
+      <input type="password" inputmode="numeric" class="memo-input" id="authPinInput" placeholder="PINコードを入力" style="text-align:center;font-size:20px;letter-spacing:0.2em;margin-bottom:8px;" />
+      <div class="auth-error-msg" id="authErrorMsg"></div>
+      <button type="button" class="save-settings-btn" id="authSubmitBtn" style="margin-top:8px;">ログインする</button>
     </div>
   </div>
 

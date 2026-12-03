@@ -2,11 +2,17 @@ window.KakeiboApp = window.KakeiboApp || {};
 
 window.KakeiboApp.Config = {
   GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbzLh-zBNzFya8iFlLyMVRaNEgvq4kSSmiYGU9sJiQpc7ovlFLhVgywI6sy5W1BINo9MVA/exec",
+  USERS: [
+    { id: "me", label: "自分" },
+    { id: "partner", label: "パートナー" }
+  ],
   STORAGE_KEYS: {
-    EXPENSES: "kakeibo_pop_expenses_v1",
-    STATE: "kakeibo_pop_state_v1",
-    WISHLIST: "kakeibo_pop_wishlist_v1",
-    PENDING_QUEUE: "kakeibo_pop_pending_queue_v1"
+    AUTH: "kakeibo_pop_auth_v1",
+    EXPENSES_PREFIX: "kakeibo_pop_expenses_v2_",
+    STATE_PREFIX: "kakeibo_pop_state_v2_",
+    WISHLIST_PREFIX: "kakeibo_pop_wishlist_v2_",
+    PARTNER_FIXED_PREFIX: "kakeibo_pop_partner_fixed_v2_",
+    PENDING_QUEUE_PREFIX: "kakeibo_pop_pending_queue_v2_"
   },
   PAYMENT_METHODS: ["三井住友", "PayPay", "現金"],
   PIE_PALETTE: [

@@ -3,14 +3,14 @@
   var C = App.Config;
 
   var DEFAULT_FIXED_ITEMS = [
-    { id: "fixed_rent", name: "家賃", amount: 70000 },
-    { id: "fixed_transit", name: "交通費", amount: 10000 },
-    { id: "fixed_elec", name: "電気代", amount: 10000 },
-    { id: "fixed_gas_water", name: "ガス・水道代", amount: 5000 },
-    { id: "fixed_sub", name: "通信・サブスク", amount: 2760 },
-    { id: "fixed_card1", name: "カード1", amount: 30000 },
-    { id: "fixed_card2", name: "カード2", amount: 20000 },
-    { id: "fixed_card3", name: "カード3", amount: 10000 }
+    { id: "fixed_rent", name: "家賃", amount: 70000, shared: true },
+    { id: "fixed_transit", name: "交通費", amount: 10000, shared: false },
+    { id: "fixed_elec", name: "電気代", amount: 10000, shared: true },
+    { id: "fixed_gas_water", name: "ガス・水道代", amount: 5000, shared: true },
+    { id: "fixed_sub", name: "通信・サブスク", amount: 2760, shared: false },
+    { id: "fixed_card1", name: "カード1", amount: 30000, shared: false },
+    { id: "fixed_card2", name: "カード2", amount: 20000, shared: false },
+    { id: "fixed_card3", name: "カード3", amount: 10000, shared: false }
   ];
 
   var DEFAULT_TAGS = {
@@ -25,7 +25,10 @@
       dailyBudget: 1500,
       specialMonthly: 40000,
       ringBase: 180000,
-      fixedItems: DEFAULT_FIXED_ITEMS.map(function (x) { return { id: x.id, name: x.name, amount: x.amount }; }),
+      paymentMethods: C.PAYMENT_METHODS.slice(),
+      fixedItems: DEFAULT_FIXED_ITEMS.map(function (x) {
+        return { id: x.id, name: x.name, amount: x.amount, shared: !!x.shared };
+      }),
       tagsBySource: {
         daily: DEFAULT_TAGS.daily.slice(),
         special: DEFAULT_TAGS.special.slice(),
@@ -50,12 +53,63 @@
   }
 
   var Store = {
-    expenses: loadJsonStorage(C.STORAGE_KEYS.EXPENSES, []),
-    state: Object.assign(cloneDefaultState(), loadJsonStorage(C.STORAGE_KEYS.STATE, {})),
-    wishlist: loadJsonStorage(C.STORAGE_KEYS.WISHLIST, []),
-    pendingQueue: loadJsonStorage(C.STORAGE_KEYS.PENDING_QUEUE, []),
+    currentUser: "",
+    currentPin: "",
+    expenses: [],
+    state: cloneDefaultState(),
+    wishlist: [],
+    partnerSharedFixed: [],
+    pendingQueue: [],
 
     cloneDefaultState: cloneDefaultState,
+
+    getUserLabel: function (uid) {
+      var found = (C.USERS || []).find(function (u) { return u.id === uid; });
+      return found ? found.label : (uid === "partner" ? "パートナー" : "自分");
+    },
+
+    loadAuth: function () {
+      var saved = loadJsonStorage(C.STORAGE_KEYS.AUTH, null);
+      if (saved && saved.user && saved.pin) {
+        Store.currentUser = String(saved.user);
+        Store.currentPin = String(saved.pin);
+        Store.loadLocalForCurrentUser();
+        return true;
+      }
+      return false;
+    },
+
+    setAuth: function (user, pin) {
+      Store.currentUser = String(user || "");
+      Store.currentPin = String(pin || "");
+      try {
+        localStorage.setItem(C.STORAGE_KEYS.AUTH, JSON.stringify({
+          user: Store.currentUser,
+          pin: Store.currentPin
+        }));
+      } catch (e) {}
+      Store.loadLocalForCurrentUser();
+    },
+
+    clearAuth: function () {
+      Store.currentUser = "";
+      Store.currentPin = "";
+      try {
+        localStorage.removeItem(C.STORAGE_KEYS.AUTH);
+      } catch (e) {}
+    },
+
+    loadLocalForCurrentUser: function () {
+      var u = Store.currentUser || "me";
+      Store.expenses = loadJsonStorage(C.STORAGE_KEYS.EXPENSES_PREFIX + u, []);
+      var st = loadJsonStorage(C.STORAGE_KEYS.STATE_PREFIX + u, {});
+      Store.state = Object.assign(cloneDefaultState(), st);
+      Store.state.fixedItems = Store.normalizeFixedItems(Store.state.fixedItems);
+      Store.state.paymentMethods = Store.getPaymentMethods();
+      Store.wishlist = loadJsonStorage(C.STORAGE_KEYS.WISHLIST_PREFIX + u, []);
+      Store.partnerSharedFixed = loadJsonStorage(C.STORAGE_KEYS.PARTNER_FIXED_PREFIX + u, []);
+      Store.pendingQueue = loadJsonStorage(C.STORAGE_KEYS.PENDING_QUEUE_PREFIX + u, []);
+    },
 
     setSyncBadge: function (mode, text) {
       var el = document.getElementById("syncStatusPill");
@@ -85,9 +139,17 @@
       return "¥0";
     },
 
+    getPaymentMethods: function () {
+      var arr = Store.state && Array.isArray(Store.state.paymentMethods) && Store.state.paymentMethods.length > 0
+        ? Store.state.paymentMethods
+        : C.PAYMENT_METHODS;
+      return arr.slice();
+    },
+
     normalizePaymentMethod: function (pm) {
+      var list = Store.getPaymentMethods();
       var val = String(pm || "").trim();
-      return C.PAYMENT_METHODS.indexOf(val) !== -1 ? val : "三井住友";
+      return list.indexOf(val) !== -1 ? val : list[0];
     },
 
     normalizeFixedItems: function (arr) {
@@ -98,14 +160,81 @@
         return {
           id: String(it.id || "fixed_" + idx),
           name: String(it.name || "固定費" + (idx + 1)),
-          amount: Number(it.amount) || 0
+          amount: Number(it.amount) || 0,
+          shared: !!it.shared
         };
       });
     },
 
-    /**
-     * ui-dashboard.js 用の複数タグ按分・バリデーション関数
-     */
+    resolveBurdenAllocations: function (totalAmount, scope, burdenType, rawBurden, owner) {
+      var total = Math.max(0, Math.round(Number(totalAmount) || 0));
+      var ow = owner || Store.currentUser || "me";
+      if (scope !== "shared") {
+        return {
+          valid: true,
+          reason: "",
+          allocations: ow === "partner" ? { me: 0, partner: total } : { me: total, partner: 0 }
+        };
+      }
+      if (burdenType === "me") {
+        return { valid: true, reason: "", allocations: { me: total, partner: 0 } };
+      }
+      if (burdenType === "partner") {
+        return { valid: true, reason: "", allocations: { me: 0, partner: total } };
+      }
+
+      var map = (rawBurden && typeof rawBurden === "object") ? rawBurden : {};
+      var hasMe = map.me !== undefined && map.me !== null && String(map.me).trim() !== "" && !isNaN(Number(map.me));
+      var hasPt = map.partner !== undefined && map.partner !== null && String(map.partner).trim() !== "" && !isNaN(Number(map.partner));
+
+      if (!hasMe && !hasPt) {
+        var halfMe = Math.floor(total / 2);
+        return { valid: true, reason: "", allocations: { me: halfMe, partner: total - halfMe } };
+      }
+      if (hasMe && !hasPt) {
+        var mVal = Math.max(0, Math.round(Number(map.me)));
+        if (mVal > total) {
+          return { valid: false, reason: "over_total", allocations: { me: mVal, partner: 0 } };
+        }
+        return { valid: true, reason: "", allocations: { me: mVal, partner: total - mVal } };
+      }
+      if (!hasMe && hasPt) {
+        var pVal = Math.max(0, Math.round(Number(map.partner)));
+        if (pVal > total) {
+          return { valid: false, reason: "over_total", allocations: { me: 0, partner: pVal } };
+        }
+        return { valid: true, reason: "", allocations: { me: total - pVal, partner: pVal } };
+      }
+
+      var mBoth = Math.max(0, Math.round(Number(map.me)));
+      var pBoth = Math.max(0, Math.round(Number(map.partner)));
+      if (mBoth + pBoth !== total) {
+        return { valid: false, reason: "mismatch_total", allocations: { me: mBoth, partner: pBoth } };
+      }
+      return { valid: true, reason: "", allocations: { me: mBoth, partner: pBoth } };
+    },
+
+    getUserShareAmount: function (expense, uid) {
+      var targetUid = uid || Store.currentUser || "me";
+      var total = Math.max(0, Math.round(Number(expense.amount) || 0));
+      if (expense.scope === "shared") {
+        var res = Store.resolveBurdenAllocations(
+          total,
+          "shared",
+          expense.burdenType || "split",
+          expense.burdenAmounts,
+          expense.owner
+        );
+        return Number(res.allocations[targetUid]) || 0;
+      }
+      var ow = expense.owner || "me";
+      return ow === targetUid ? total : 0;
+    },
+
+    getMyShareAmount: function (expense) {
+      return Store.getUserShareAmount(expense, Store.currentUser || "me");
+    },
+
     resolveTagAllocations: function (totalAmount, tags, rawMap) {
       var total = Math.max(0, Math.round(Number(totalAmount) || 0));
       var list = Array.isArray(tags) ? tags : [];
@@ -197,13 +326,25 @@
       };
     },
 
-    /**
-     * ui-tabs.js（過去ログ円グラフ・明細）用のタグ別金額マップ取得
-     */
-    getExpenseTagAmountsMap: function (expense) {
-      var total = Math.max(0, Math.round(Number(expense.amount) || 0));
+    getExpenseTagAmountsMap: function (expense, overrideTotal) {
+      var origTotal = Math.max(0, Math.round(Number(expense.amount) || 0));
       var tags = Array.isArray(expense.tags) ? expense.tags : [];
-      return Store.resolveTagAllocations(total, tags, expense.tagAmounts).allocations;
+      var baseMap = Store.resolveTagAllocations(origTotal, tags, expense.tagAmounts).allocations;
+      if (overrideTotal === undefined || overrideTotal === null || overrideTotal === origTotal) {
+        return baseMap;
+      }
+      var targetTotal = Math.max(0, Math.round(Number(overrideTotal) || 0));
+      if (origTotal <= 0 || targetTotal <= 0) {
+        var zeroMap = {};
+        tags.forEach(function (t) { zeroMap[t] = 0; });
+        return zeroMap;
+      }
+      var ratio = targetTotal / origTotal;
+      var scaled = {};
+      tags.forEach(function (t) {
+        scaled[t] = Math.round((Number(baseMap[t]) || 0) * ratio);
+      });
+      return scaled;
     },
 
     getTodayLocal: function () {
@@ -269,13 +410,13 @@
     getDailySpentOnDate: function (dateStr) {
       return Store.expenses
         .filter(function (e) { return e.source === "daily" && e.date === dateStr; })
-        .reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+        .reduce(function (s, e) { return s + Store.getMyShareAmount(e); }, 0);
     },
 
     getSpecialSpentInMonth: function (ym) {
       return Store.expenses
         .filter(function (e) { return e.source === "special" && String(e.date || "").slice(0, 7) === ym; })
-        .reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+        .reduce(function (s, e) { return s + Store.getMyShareAmount(e); }, 0);
     },
 
     getSpecialTankAdjustment: function (ym) {
@@ -315,9 +456,15 @@
 
     createEmptyDraft: function () {
       var pool = (Store.state.tagsBySource && Store.state.tagsBySource.daily) || [];
+      var pms = Store.getPaymentMethods();
+      var uid = Store.currentUser || "me";
       return {
+        scope: "personal",
+        payer: uid,
+        burdenType: "split",
+        burdenAmounts: {},
         source: "daily",
-        paymentMethod: "三井住友",
+        paymentMethod: pms[0],
         amount: "",
         memo: "",
         selectedTags: pool.length > 0 ? [pool[0]] : [],
@@ -326,11 +473,13 @@
     },
 
     saveLocalOnly: function () {
+      var u = Store.currentUser || "me";
       try {
-        localStorage.setItem(C.STORAGE_KEYS.EXPENSES, JSON.stringify(Store.expenses));
-        localStorage.setItem(C.STORAGE_KEYS.STATE, JSON.stringify(Store.state));
-        localStorage.setItem(C.STORAGE_KEYS.WISHLIST, JSON.stringify(Store.wishlist));
-        localStorage.setItem(C.STORAGE_KEYS.PENDING_QUEUE, JSON.stringify(Store.pendingQueue));
+        localStorage.setItem(C.STORAGE_KEYS.EXPENSES_PREFIX + u, JSON.stringify(Store.expenses));
+        localStorage.setItem(C.STORAGE_KEYS.STATE_PREFIX + u, JSON.stringify(Store.state));
+        localStorage.setItem(C.STORAGE_KEYS.WISHLIST_PREFIX + u, JSON.stringify(Store.wishlist));
+        localStorage.setItem(C.STORAGE_KEYS.PARTNER_FIXED_PREFIX + u, JSON.stringify(Store.partnerSharedFixed));
+        localStorage.setItem(C.STORAGE_KEYS.PENDING_QUEUE_PREFIX + u, JSON.stringify(Store.pendingQueue));
       } catch (e) {}
     },
 
@@ -346,10 +495,14 @@
         Store.setSyncBadge("dirty", "GAS未設定");
         return Promise.resolve();
       }
+      if (!Store.currentUser || !Store.currentPin) return Promise.resolve();
       if (Store.pendingQueue.length === 0) return Promise.resolve();
 
       Store.setSyncBadge("syncing", "同期中...");
-      var nextItem = Store.pendingQueue[0];
+      var nextItem = Object.assign({}, Store.pendingQueue[0], {
+        user: Store.currentUser,
+        pin: Store.currentPin
+      });
 
       return fetch(url, {
         method: "POST",
@@ -375,16 +528,25 @@
         });
     },
 
-    loadInitialData: function (onComplete) {
+    loadInitialData: function (onComplete, onAuthError) {
       var url = C.GAS_WEB_APP_URL;
       if (!url || url.indexOf("YOUR_GAS_DEPLOYMENT_ID") !== -1) {
         Store.setSyncBadge("dirty", "ローカル保存");
         if (onComplete) onComplete();
         return;
       }
+      if (!Store.currentUser || !Store.currentPin) {
+        if (onAuthError) onAuthError("ログインしてください");
+        return;
+      }
 
       Store.setSyncBadge("syncing", "読込中...");
-      var fetchUrl = url + (url.indexOf("?") === -1 ? "?" : "&") + "action=getAll&t=" + Date.now();
+      var fetchUrl =
+        url +
+        (url.indexOf("?") === -1 ? "?" : "&") +
+        "action=getAll&user=" + encodeURIComponent(Store.currentUser) +
+        "&pin=" + encodeURIComponent(Store.currentPin) +
+        "&t=" + Date.now();
 
       fetch(fetchUrl, { method: "GET", redirect: "follow" })
         .then(function (res) {
@@ -392,16 +554,27 @@
           return res.json();
         })
         .then(function (data) {
-          if (!data || data.ok === false) throw new Error("Invalid GAS response");
+          if (!data || data.ok === false) {
+            if (data && data.error === "AUTH_FAILED") {
+              Store.setSyncBadge("error", "PINエラー");
+              if (onAuthError) onAuthError("PINコードが正しくありません。");
+              return;
+            }
+            throw new Error("Invalid GAS response");
+          }
           if (Array.isArray(data.expenses)) {
             Store.expenses = data.expenses;
           }
           if (data.state && typeof data.state === "object") {
             Store.state = Object.assign(cloneDefaultState(), data.state);
             Store.state.fixedItems = Store.normalizeFixedItems(Store.state.fixedItems);
+            Store.state.paymentMethods = Store.getPaymentMethods();
           }
           if (Array.isArray(data.wishlist)) {
             Store.wishlist = data.wishlist;
+          }
+          if (Array.isArray(data.partnerSharedFixed)) {
+            Store.partnerSharedFixed = data.partnerSharedFixed;
           }
           Store.saveLocalOnly();
           if (Store.pendingQueue.length > 0) {
@@ -419,16 +592,17 @@
 
     syncDailySnapshotIfNeeded: function () {
       var today = Store.getTodayLocal();
-      var snapKey = "kakeibo_pop_last_snap_v1";
+      var u = Store.currentUser || "me";
+      var snapKey = "kakeibo_pop_last_snap_v2_" + u;
       if (localStorage.getItem(snapKey) === today.dateStr) return;
 
       var dailySpent = Store.getDailySpentOnDate(today.dateStr);
       var specialSpent = Store.expenses
         .filter(function (e) { return e.source === "special" && e.date === today.dateStr; })
-        .reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+        .reduce(function (s, e) { return s + Store.getMyShareAmount(e); }, 0);
       var advanceSpent = Store.expenses
         .filter(function (e) { return e.source === "advance" && e.date === today.dateStr; })
-        .reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+        .reduce(function (s, e) { return s + Store.getMyShareAmount(e); }, 0);
 
       localStorage.setItem(snapKey, today.dateStr);
       Store.enqueueGasAction({

@@ -104,18 +104,19 @@
     },
 
     /**
-     * 複数タグの金額内訳を解決する
-     * - 未入力タグは「残額 ÷ 未入力タグ数」で均等按分（端数は先頭の未入力タグへ）
+     * ui-dashboard.js 用の複数タグ按分・バリデーション関数
      */
-    resolveTagAllocations: function (totalAmount, tags, rawTagAmounts) {
+    resolveTagAllocations: function (totalAmount, tags, rawMap) {
       var total = Math.max(0, Math.round(Number(totalAmount) || 0));
-      var list = Array.isArray(tags) && tags.length > 0 ? tags.slice() : [];
-      var inputMap = (rawTagAmounts && typeof rawTagAmounts === "object") ? rawTagAmounts : {};
+      var list = Array.isArray(tags) ? tags : [];
+      var map = (rawMap && typeof rawMap === "object") ? rawMap : {};
+      var allocations = {};
 
       if (list.length === 0) {
         return {
           valid: true,
-          allocations: {},
+          reason: "",
+          allocations: allocations,
           explicitSum: 0,
           unspecifiedCount: 0,
           remainingForAuto: total
@@ -123,32 +124,46 @@
       }
 
       if (list.length === 1) {
-        var single = {};
-        single[list[0]] = total;
+        allocations[list[0]] = total;
         return {
           valid: true,
-          allocations: single,
-          explicitSum: total,
-          unspecifiedCount: 0,
-          remainingForAuto: 0
+          reason: "",
+          allocations: allocations,
+          explicitSum: 0,
+          unspecifiedCount: 1,
+          remainingForAuto: total
         };
       }
 
-      var allocations = {};
+      var explicitTags = [];
+      var autoTags = [];
       var explicitSum = 0;
-      var unspecifiedTags = [];
 
       list.forEach(function (t) {
-        var rawVal = inputMap[t];
-        var hasExplicit = rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== "";
-        if (hasExplicit) {
-          var v = Math.max(0, Math.round(Number(rawVal) || 0));
-          allocations[t] = v;
+        var raw = map[t];
+        var hasVal = raw !== undefined && raw !== null && String(raw).trim() !== "" && !isNaN(Number(raw));
+        if (hasVal) {
+          var v = Math.max(0, Math.round(Number(raw)));
+          explicitTags.push({ tag: t, val: v });
           explicitSum += v;
         } else {
-          unspecifiedTags.push(t);
+          autoTags.push(t);
         }
       });
+
+      explicitTags.forEach(function (item) {
+        allocations[item.tag] = item.val;
+      });
+
+      var remainingForAuto = Math.max(0, total - explicitSum);
+
+      if (autoTags.length > 0) {
+        var baseShare = Math.floor(remainingForAuto / autoTags.length);
+        var remainder = remainingForAuto % autoTags.length;
+        autoTags.forEach(function (t, idx) {
+          allocations[t] = baseShare + (idx < remainder ? 1 : 0);
+        });
+      }
 
       if (explicitSum > total) {
         return {
@@ -156,38 +171,39 @@
           reason: "over_total",
           allocations: allocations,
           explicitSum: explicitSum,
-          unspecifiedCount: unspecifiedTags.length,
-          remainingForAuto: total - explicitSum
+          unspecifiedCount: autoTags.length,
+          remainingForAuto: 0
         };
       }
 
-      if (unspecifiedTags.length === 0 && explicitSum !== total) {
+      if (autoTags.length === 0 && explicitSum !== total) {
         return {
           valid: false,
           reason: "mismatch_total",
           allocations: allocations,
           explicitSum: explicitSum,
           unspecifiedCount: 0,
-          remainingForAuto: total - explicitSum
+          remainingForAuto: 0
         };
-      }
-
-      var remaining = total - explicitSum;
-      if (unspecifiedTags.length > 0) {
-        var baseShare = Math.floor(remaining / unspecifiedTags.length);
-        var remainder = remaining - (baseShare * unspecifiedTags.length);
-        unspecifiedTags.forEach(function (t, idx) {
-          allocations[t] = baseShare + (idx < remainder ? 1 : 0);
-        });
       }
 
       return {
         valid: true,
+        reason: "",
         allocations: allocations,
         explicitSum: explicitSum,
-        unspecifiedCount: unspecifiedTags.length,
-        remainingForAuto: remaining
+        unspecifiedCount: autoTags.length,
+        remainingForAuto: remainingForAuto
       };
+    },
+
+    /**
+     * ui-tabs.js（過去ログ円グラフ・明細）用のタグ別金額マップ取得
+     */
+    getExpenseTagAmountsMap: function (expense) {
+      var total = Math.max(0, Math.round(Number(expense.amount) || 0));
+      var tags = Array.isArray(expense.tags) ? expense.tags : [];
+      return Store.resolveTagAllocations(total, tags, expense.tagAmounts).allocations;
     },
 
     getTodayLocal: function () {

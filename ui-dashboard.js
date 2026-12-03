@@ -23,6 +23,29 @@
     editDraft = null;
   }
 
+  function getTagSplitMeta(tags, totalAmount, tagAmountsMap) {
+    var map = (tagAmountsMap && typeof tagAmountsMap === "object") ? tagAmountsMap : {};
+    var res = S.resolveTagAllocations(totalAmount, tags, map);
+    var noteText = "";
+    var isError = false;
+
+    if (!res.valid && res.reason === "over_total") {
+      noteText = "内訳合計（" + S.formatYen(res.explicitSum) + "）が支払額を超えています";
+      isError = true;
+    } else if (!res.valid && res.reason === "mismatch_total") {
+      noteText = "内訳合計（" + S.formatYen(res.explicitSum) + "）が支払額と一致していません";
+      isError = true;
+    } else if (res.unspecifiedCount === tags.length) {
+      noteText = "空欄：タグ数で自動均等按分";
+    } else if (res.unspecifiedCount > 0) {
+      noteText = "未入力タグに残額（" + S.formatYen(res.remainingForAuto) + "）を均等按分";
+    } else {
+      noteText = "全タグ金額指定済み（計 " + S.formatYen(res.explicitSum) + "）";
+    }
+
+    return { res: res, noteText: noteText, isError: isError };
+  }
+
   function buildBurdenBoxHtml(scope, payer, burdenType, totalAmount, burdenAmounts, attrPrefix, rowIdx) {
     if (scope !== "shared") return "";
     var rowAttr = typeof rowIdx === "number" ? ' data-row-idx="' + rowIdx + '"' : "";
@@ -40,10 +63,10 @@
       var noteText = !res.valid
         ? "負担合計が支払額と一致していません"
         : "空欄は半額／残額を自動計算";
-      var noteCls = !res.valid ? "tag-split-note error" : "tag-split-note";
+      var noteCls = !res.valid ? "tag-split-note burden-note error" : "tag-split-note burden-note";
 
       splitInputsHtml =
-        '<div style="margin-top:8px;">' +
+        '<div class="burden-split-area" style="margin-top:8px;">' +
         '<div class="tag-split-header"><span>割り勘の負担額</span><span class="' + noteCls + '">' + S.escapeHtml(noteText) + '</span></div>' +
         '<div class="tag-split-row"><span class="tag-split-name">' + S.escapeHtml(meLabel) + '</span>' +
         '<input type="number" inputmode="numeric" class="tag-split-input ' + attrPrefix + '-burden-amt"' + rowAttr + ' data-buser="me" placeholder="' + S.escapeHtml(phMe) + '" value="' + S.escapeHtml(rawMe) + '" /></div>' +
@@ -73,28 +96,13 @@
   function buildTagSplitBoxHtml(tags, totalAmount, tagAmountsMap, attrPrefix, rowIdx) {
     if (!Array.isArray(tags) || tags.length < 2) return "";
     var map = (tagAmountsMap && typeof tagAmountsMap === "object") ? tagAmountsMap : {};
-    var res = S.resolveTagAllocations(totalAmount, tags, map);
+    var meta = getTagSplitMeta(tags, totalAmount, map);
     var rowAttr = typeof rowIdx === "number" ? ' data-row-idx="' + rowIdx + '"' : "";
-
-    var noteText = "";
-    var noteCls = "tag-split-note";
-    if (!res.valid && res.reason === "over_total") {
-      noteText = "内訳合計（" + S.formatYen(res.explicitSum) + "）が支払額を超えています";
-      noteCls += " error";
-    } else if (!res.valid && res.reason === "mismatch_total") {
-      noteText = "内訳合計（" + S.formatYen(res.explicitSum) + "）が支払額と一致していません";
-      noteCls += " error";
-    } else if (res.unspecifiedCount === tags.length) {
-      noteText = "空欄：タグ数で自動均等按分";
-    } else if (res.unspecifiedCount > 0) {
-      noteText = "未入力タグに残額（" + S.formatYen(res.remainingForAuto) + "）を均等按分";
-    } else {
-      noteText = "全タグ金額指定済み（計 " + S.formatYen(res.explicitSum) + "）";
-    }
+    var noteCls = "tag-split-note tag-only-note" + (meta.isError ? " error" : "");
 
     var rowsHtml = tags.map(function (t) {
       var rawVal = map[t] !== undefined && map[t] !== null ? String(map[t]) : "";
-      var autoVal = res.allocations[t] !== undefined ? res.allocations[t] : 0;
+      var autoVal = meta.res.allocations[t] !== undefined ? meta.res.allocations[t] : 0;
       var ph = rawVal === "" ? ("自動 " + autoVal) : "0";
       return (
         '<div class="tag-split-row">' +
@@ -109,11 +117,52 @@
       '<div class="tag-split-box tag-only-box"' + rowAttr + '>' +
       '<div class="tag-split-header">' +
       '<span>タグ別内訳（空欄は残額を均等按分）</span>' +
-      '<span class="' + noteCls + '">' + S.escapeHtml(noteText) + '</span>' +
+      '<span class="' + noteCls + '">' + S.escapeHtml(meta.noteText) + '</span>' +
       '</div>' +
       rowsHtml +
       '</div>'
     );
+  }
+
+  /**
+   * DOM要素を破棄せず注記テキストとplaceholderのみ更新（カーソル飛び防止）
+   */
+  function updateTagSplitDomInPlace(boxEl, tags, totalAmount, tagAmountsMap, attrPrefix) {
+    if (!boxEl || !Array.isArray(tags) || tags.length < 2) return;
+    var map = (tagAmountsMap && typeof tagAmountsMap === "object") ? tagAmountsMap : {};
+    var meta = getTagSplitMeta(tags, totalAmount, map);
+
+    var noteEl = boxEl.querySelector(".tag-only-note");
+    if (noteEl) {
+      noteEl.textContent = meta.noteText;
+      noteEl.className = "tag-split-note tag-only-note" + (meta.isError ? " error" : "");
+    }
+
+    boxEl.querySelectorAll("." + attrPrefix + "-tag-amt").forEach(function (inp) {
+      var t = inp.getAttribute("data-tag");
+      var rawVal = map[t] !== undefined && map[t] !== null ? String(map[t]) : "";
+      var autoVal = meta.res.allocations[t] !== undefined ? meta.res.allocations[t] : 0;
+      inp.placeholder = rawVal === "" ? ("自動 " + autoVal) : "0";
+    });
+  }
+
+  function updateBurdenSplitDomInPlace(boxEl, totalAmount, burdenType, burdenAmountsMap, attrPrefix) {
+    if (!boxEl || (burdenType || "split") !== "split") return;
+    var map = (burdenAmountsMap && typeof burdenAmountsMap === "object") ? burdenAmountsMap : {};
+    var res = S.resolveBurdenAllocations(totalAmount, "shared", "split", map);
+
+    var noteEl = boxEl.querySelector(".burden-note");
+    if (noteEl) {
+      noteEl.textContent = !res.valid ? "負担合計が支払額と一致していません" : "空欄は半額／残額を自動計算";
+      noteEl.className = !res.valid ? "tag-split-note burden-note error" : "tag-split-note burden-note";
+    }
+
+    boxEl.querySelectorAll("." + attrPrefix + "-burden-amt").forEach(function (inp) {
+      var u = inp.getAttribute("data-buser");
+      var rawVal = map[u] !== undefined && map[u] !== null ? String(map[u]) : "";
+      var autoVal = res.allocations[u] !== undefined ? res.allocations[u] : 0;
+      inp.placeholder = rawVal === "" ? ("自動 " + autoVal) : "0";
+    });
   }
 
   function refreshDraftSplitBox(rowIdx) {
@@ -122,38 +171,14 @@
     var rowEl = document.querySelector('.entry-row[data-row-idx="' + rowIdx + '"]');
     if (!rowEl) return;
 
-    var box = rowEl.querySelector(".tag-only-box");
-    var html = buildTagSplitBoxHtml(draft.selectedTags, draft.amount, draft.tagAmounts, "draft", rowIdx);
-    if (!html) {
-      if (box) box.remove();
-    } else if (box) {
-      var activeTag = document.activeElement && document.activeElement.getAttribute("data-tag");
-      box.outerHTML = html;
-      bindSplitInputsForDraft(rowEl, rowIdx);
-      if (activeTag) {
-        var targetInp = rowEl.querySelector('.draft-tag-amt[data-tag="' + CSS.escape(activeTag) + '"]');
-        if (targetInp) {
-          targetInp.focus();
-          var vLen = targetInp.value.length;
-          targetInp.setSelectionRange(vLen, vLen);
-        }
-      }
+    var tagBox = rowEl.querySelector(".tag-only-box");
+    if (tagBox) {
+      updateTagSplitDomInPlace(tagBox, draft.selectedTags, draft.amount, draft.tagAmounts, "draft");
     }
 
     var bBox = rowEl.querySelector(".burden-box");
-    var bHtml = buildBurdenBoxHtml(draft.scope, draft.payer, draft.burdenType, draft.amount, draft.burdenAmounts, "draft", rowIdx);
-    if (bBox && bHtml) {
-      var activeBUser = document.activeElement && document.activeElement.getAttribute("data-buser");
-      bBox.outerHTML = bHtml;
-      bindBurdenEventsForDraft(rowEl, rowIdx);
-      if (activeBUser) {
-        var bInp = rowEl.querySelector('.draft-burden-amt[data-buser="' + activeBUser + '"]');
-        if (bInp) {
-          bInp.focus();
-          var bl = bInp.value.length;
-          bInp.setSelectionRange(bl, bl);
-        }
-      }
+    if (bBox && draft.scope === "shared") {
+      updateBurdenSplitDomInPlace(bBox, draft.amount, draft.burdenType, draft.burdenAmounts, "draft");
     }
   }
 
@@ -327,6 +352,9 @@
       tankSub.textContent = "月初 " + S.formatYen(S.state.specialMonthly) + " ＋ 日曜週次調整 " + S.formatSignedYen(adj);
     }
 
+    var ringCardLbl = document.getElementById("ringSavingsCardLabel");
+    if (ringCardLbl) ringCardLbl.textContent = S.getSavingsLabel();
+
     var ringBal = S.computeRingSavingsBalance();
     var income = Number(S.state.income) || 0;
     var fixedTotal = S.getFixedTotal();
@@ -389,7 +417,7 @@
 
     var advNote = document.getElementById("periodAdvanceNote");
     if (advNote) {
-      if (advanceSpent > 0) {
+      if (!S.isPartner() && advanceSpent > 0) {
         advNote.style.display = "flex";
         advNote.innerHTML =
           "<span>※立替経費は日常予算から除外して集計中</span>" +
@@ -454,8 +482,9 @@
       var cls = "special-cal-cell" + (dStr === todayStr ? " is-today" : "") + (info && info.amount > 0 ? " has-special" : "");
       html += '<div class="' + cls + '"><div class="special-cal-day">' + dayNum + '</div>';
       if (info && info.amount > 0) {
+        var joinedMemo = info.memos.join("・");
         html += '<div class="special-cal-amt">' + S.formatYen(info.amount) + '</div>';
-        html += '<div class="special-cal-memo">' + S.escapeHtml(info.memos.join("・")) + '</div>';
+        html += '<div class="special-cal-memo" title="' + S.escapeHtml(joinedMemo) + '">' + S.escapeHtml(joinedMemo) + '</div>';
       }
       html += '</div>';
     }
@@ -518,9 +547,16 @@
     if (!wrap) return;
 
     var pms = S.getPaymentMethods();
+    var isPt = S.isPartner();
 
     wrap.innerHTML = entryDrafts.map(function (draft, index) {
       var scope = draft.scope === "shared" ? "shared" : "personal";
+      if (isPt && draft.source === "advance") {
+        draft.source = "daily";
+        var dPool = (S.state.tagsBySource && S.state.tagsBySource.daily) || [];
+        draft.selectedTags = dPool.length > 0 ? [dPool[0]] : [];
+        draft.tagAmounts = {};
+      }
       var source = draft.source || "daily";
       var pm = S.normalizePaymentMethod(draft.paymentMethod);
       var availableTags = (S.state.tagsBySource && S.state.tagsBySource[source]) || [];
@@ -546,6 +582,13 @@
         );
       }).join("");
 
+      var sourceButtonsHtml =
+        '<div class="source-toggle' + (isPt ? ' cols-2' : '') + '">' +
+        '<button type="button" class="source-btn ' + (source === "daily" ? "active-daily" : "") + '" data-row-idx="' + index + '" data-source="daily">日常予算</button>' +
+        '<button type="button" class="source-btn ' + (source === "special" ? "active-special" : "") + '" data-row-idx="' + index + '" data-source="special">特別費タンク</button>' +
+        (isPt ? '' : '<button type="button" class="source-btn ' + (source === "advance" ? "active-advance" : "") + '" data-row-idx="' + index + '" data-source="advance">立替経費</button>') +
+        '</div>';
+
       var burdenBoxHtml = buildBurdenBoxHtml(
         scope,
         draft.payer || S.currentUser || "me",
@@ -569,11 +612,7 @@
         '<button type="button" class="scope-btn ' + (scope === "personal" ? "active-personal" : "") + '" data-row-idx="' + index + '" data-scope="personal">個人（非公開）</button>' +
         '<button type="button" class="scope-btn ' + (scope === "shared" ? "active-shared" : "") + '" data-row-idx="' + index + '" data-scope="shared">家計（二人で共有）</button>' +
         '</div>' +
-        '<div class="source-toggle">' +
-        '<button type="button" class="source-btn ' + (source === "daily" ? "active-daily" : "") + '" data-row-idx="' + index + '" data-source="daily">日常予算</button>' +
-        '<button type="button" class="source-btn ' + (source === "special" ? "active-special" : "") + '" data-row-idx="' + index + '" data-source="special">特別費タンク</button>' +
-        '<button type="button" class="source-btn ' + (source === "advance" ? "active-advance" : "") + '" data-row-idx="' + index + '" data-source="advance">立替経費</button>' +
-        '</div>' +
+        sourceButtonsHtml +
         '<div class="big-input-group">' +
         '<label class="big-label">支払い方法</label>' +
         '<div class="payment-toggle">' + paymentChipsHtml + '</div>' +
@@ -696,38 +735,14 @@
     var editBox = document.querySelector("#historyList .edit-box");
     if (!editBox) return;
 
-    var box = editBox.querySelector(".tag-only-box");
-    var html = buildTagSplitBoxHtml(editDraft.tags, editDraft.amount, editDraft.tagAmounts, "edit");
-    if (!html) {
-      if (box) box.remove();
-    } else if (box) {
-      var activeTag = document.activeElement && document.activeElement.getAttribute("data-tag");
-      box.outerHTML = html;
-      bindSplitInputsForEdit(editBox);
-      if (activeTag) {
-        var targetInp = editBox.querySelector('.edit-tag-amt[data-tag="' + CSS.escape(activeTag) + '"]');
-        if (targetInp) {
-          targetInp.focus();
-          var vLen = targetInp.value.length;
-          targetInp.setSelectionRange(vLen, vLen);
-        }
-      }
+    var tagBox = editBox.querySelector(".tag-only-box");
+    if (tagBox) {
+      updateTagSplitDomInPlace(tagBox, editDraft.tags, editDraft.amount, editDraft.tagAmounts, "edit");
     }
 
     var bBox = editBox.querySelector(".burden-box");
-    var bHtml = buildBurdenBoxHtml(editDraft.scope, editDraft.payer, editDraft.burdenType, editDraft.amount, editDraft.burdenAmounts, "edit");
-    if (bBox && bHtml) {
-      var activeBUser = document.activeElement && document.activeElement.getAttribute("data-buser");
-      bBox.outerHTML = bHtml;
-      bindBurdenEventsForEdit(editBox);
-      if (activeBUser) {
-        var bInp = editBox.querySelector('.edit-burden-amt[data-buser="' + activeBUser + '"]');
-        if (bInp) {
-          bInp.focus();
-          var bl = bInp.value.length;
-          bInp.setSelectionRange(bl, bl);
-        }
-      }
+    if (bBox && editDraft.scope === "shared") {
+      updateBurdenSplitDomInPlace(bBox, editDraft.amount, editDraft.burdenType, editDraft.burdenAmounts, "edit");
     }
   }
 
@@ -744,10 +759,11 @@
     });
   }
 
-  function bindBurdenEventsForEdit(editBoxEl) {
+  function bindBurdenEventsForEdit(editBoxEl, syncFn) {
     editBoxEl.querySelectorAll(".edit-payer-btn").forEach(function (btn) {
       btn.addEventListener("click", function () {
         if (!editDraft) return;
+        if (syncFn) syncFn();
         editDraft.payer = btn.getAttribute("data-payer");
         renderHistory();
       });
@@ -755,6 +771,7 @@
     editBoxEl.querySelectorAll(".edit-btype-btn").forEach(function (btn) {
       btn.addEventListener("click", function () {
         if (!editDraft) return;
+        if (syncFn) syncFn();
         editDraft.burdenType = btn.getAttribute("data-btype");
         editDraft.burdenAmounts = {};
         renderHistory();
@@ -793,6 +810,7 @@
     }
 
     var pms = S.getPaymentMethods();
+    var isPt = S.isPartner();
     var visible = sorted.slice(0, historyDisplayLimit);
 
     listEl.innerHTML = visible.map(function (item) {
@@ -819,6 +837,14 @@
           );
         }).join("");
 
+        var showAdvInEdit = !isPt || dSource === "advance";
+        var editSourceHtml =
+          '<div class="source-toggle' + (showAdvInEdit ? '' : ' cols-2') + '" style="margin-bottom:8px;">' +
+          '<button type="button" class="source-btn ' + (dSource === "daily" ? "active-daily" : "") + '" data-edit-source="daily">日常予算</button>' +
+          '<button type="button" class="source-btn ' + (dSource === "special" ? "active-special" : "") + '" data-edit-source="special">特別費タンク</button>' +
+          (showAdvInEdit ? '<button type="button" class="source-btn ' + (dSource === "advance" ? "active-advance" : "") + '" data-edit-source="advance">立替経費</button>' : '') +
+          '</div>';
+
         var editBurdenHtml = buildBurdenBoxHtml(
           dScope,
           editDraft.payer || S.currentUser || "me",
@@ -837,11 +863,7 @@
           '<button type="button" class="scope-btn ' + (dScope === "shared" ? "active-shared" : "") + '" data-edit-scope="shared">家計（二人で共有）</button>' +
           '</div>' +
           '<span class="edit-sub-label">区分</span>' +
-          '<div class="source-toggle" style="margin-bottom:8px;">' +
-          '<button type="button" class="source-btn ' + (dSource === "daily" ? "active-daily" : "") + '" data-edit-source="daily">日常予算</button>' +
-          '<button type="button" class="source-btn ' + (dSource === "special" ? "active-special" : "") + '" data-edit-source="special">特別費タンク</button>' +
-          '<button type="button" class="source-btn ' + (dSource === "advance" ? "active-advance" : "") + '" data-edit-source="advance">立替経費</button>' +
-          '</div>' +
+          editSourceHtml +
           '<span class="edit-sub-label">支払い方法</span>' +
           '<div class="payment-toggle" style="margin-bottom:8px;">' + editPmChips + '</div>' +
           '<div class="edit-row-grid">' +
@@ -994,7 +1016,7 @@
     var activeEditBox = listEl.querySelector(".edit-box");
     if (activeEditBox) {
       bindSplitInputsForEdit(activeEditBox);
-      bindBurdenEventsForEdit(activeEditBox);
+      bindBurdenEventsForEdit(activeEditBox, syncEditInputsToDraft);
     }
 
     listEl.querySelectorAll("[data-edit-scope]").forEach(function (btn) {
@@ -1153,7 +1175,7 @@
           date: today.dateStr,
           amount: amt,
           memo: String(d.memo || "").trim(),
-          source: d.source || "daily",
+          source: (S.isPartner() && d.source === "advance") ? "daily" : (d.source || "daily"),
           paymentMethod: S.normalizePaymentMethod(d.paymentMethod),
           tags: tags,
           tagAmounts: tags.length >= 2 ? splitRes.allocations : {},

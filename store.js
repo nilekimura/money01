@@ -63,9 +63,17 @@
 
     cloneDefaultState: cloneDefaultState,
 
+    isPartner: function () {
+      return Store.currentUser === "partner";
+    },
+
+    getSavingsLabel: function () {
+      return Store.isPartner() ? "貯金" : "リング貯金";
+    },
+
     getUserLabel: function (uid) {
       var found = (C.USERS || []).find(function (u) { return u.id === uid; });
-      return found ? found.label : (uid === "partner" ? "パートナー" : "自分");
+      return found ? found.label : (uid === "partner" ? "Hi!" : "Na!");
     },
 
     loadAuth: function () {
@@ -97,6 +105,48 @@
       try {
         localStorage.removeItem(C.STORAGE_KEYS.AUTH);
       } catch (e) {}
+    },
+
+    changeCurrentUserPin: function (newPin) {
+      var next = String(newPin || "").trim();
+      var url = C.GAS_WEB_APP_URL;
+      if (!next) return Promise.reject(new Error("暗証番号を入力してください。"));
+      if (!url || url.indexOf("YOUR_GAS_DEPLOYMENT_ID") !== -1) {
+        Store.setAuth(Store.currentUser || "me", next);
+        return Promise.resolve();
+      }
+      Store.setSyncBadge("syncing", "変更中...");
+      return fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "changePin",
+          user: Store.currentUser,
+          pin: Store.currentPin,
+          newPin: next
+        })
+      })
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          if (!data || data.ok === false) {
+            throw new Error((data && data.error) || "変更に失敗しました");
+          }
+          Store.currentPin = next;
+          try {
+            localStorage.setItem(C.STORAGE_KEYS.AUTH, JSON.stringify({
+              user: Store.currentUser,
+              pin: Store.currentPin
+            }));
+          } catch (e) {}
+          Store.setSyncBadge("", "シート同期済");
+        })
+        .catch(function (err) {
+          Store.setSyncBadge("error", "変更失敗");
+          throw err;
+        });
     },
 
     loadLocalForCurrentUser: function () {
@@ -433,6 +483,9 @@
 
     computeRingSavingsBalance: function () {
       var base = Number(Store.state.ringBase) || 0;
+      if (Store.isPartner()) {
+        return base;
+      }
       var closings = Store.state.monthlyClosings || {};
       var confirmedSum = Object.keys(closings).reduce(function (sum, k) {
         var rec = closings[k];
@@ -556,8 +609,8 @@
         .then(function (data) {
           if (!data || data.ok === false) {
             if (data && data.error === "AUTH_FAILED") {
-              Store.setSyncBadge("error", "PINエラー");
-              if (onAuthError) onAuthError("PINコードが正しくありません。");
+              Store.setSyncBadge("error", "暗証番号エラー");
+              if (onAuthError) onAuthError("暗証番号が正しくありません。");
               return;
             }
             throw new Error("Invalid GAS response");

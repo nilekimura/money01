@@ -2,57 +2,115 @@
   var App = window.KakeiboApp;
   var S = App.Store;
 
-  App.renderAll = function () {
+  function renderHeaderDate() {
     var today = S.getTodayLocal();
-    var todayDisp = document.getElementById("todayDisplay");
-    if (todayDisp) {
-      todayDisp.textContent = today.year + "/" + today.month + "/" + today.day + "（" + today.dowLabel + "）";
+    var el = document.getElementById("headerDateText");
+    if (el) {
+      el.textContent = today.year + "年" + today.month + "月" + today.day + "日（" + today.dowLabel + "）";
+    }
+  }
+
+  function evaluateWeeklyTankSettlement() {
+    var today = S.getTodayLocal();
+    var thisMon = S.getMondayOfWeek(today.dateStr);
+    var prevSun = S.addDays(thisMon, -1);
+
+    if (!S.state.lastWeeklyEvaluatedSunday) {
+      S.state.lastWeeklyEvaluatedSunday = prevSun;
+      S.saveLocalOnly();
+      return;
     }
 
-    if (App.DashboardUI) {
-      App.DashboardUI.renderBudgetGraphics();
-      App.DashboardUI.renderStockCards();
-      App.DashboardUI.renderPeriodReport();
-      App.DashboardUI.renderEntryRows();
-      App.DashboardUI.renderHistory();
+    var cursor = S.addDays(S.state.lastWeeklyEvaluatedSunday, 7);
+    var changed = false;
+
+    while (cursor <= prevSun) {
+      var weekMon = S.addDays(cursor, -6);
+      var weekBudget = (Number(S.state.dailyBudget) || 0) * 7;
+      var weekSpent = 0;
+
+      for (var i = 0; i < 7; i++) {
+        var dStr = S.addDays(weekMon, i);
+        weekSpent += S.getDailySpentOnDate(dStr);
+      }
+
+      var diff = weekBudget - weekSpent;
+      var targetYm = cursor.slice(0, 7);
+
+      if (!S.state.specialTankAdjustmentByYm || typeof S.state.specialTankAdjustmentByYm !== "object") {
+        S.state.specialTankAdjustmentByYm = {};
+      }
+      S.state.specialTankAdjustmentByYm[targetYm] =
+        (Number(S.state.specialTankAdjustmentByYm[targetYm]) || 0) + diff;
+
+      S.state.lastWeeklyEvaluatedSunday = cursor;
+      changed = true;
+      cursor = S.addDays(cursor, 7);
     }
+
+    if (changed) {
+      S.saveLocalOnly();
+      S.enqueueGasAction({
+        action: "updateState",
+        state: S.state,
+        wishlist: S.wishlist
+      });
+    }
+  }
+
+  function bindMainNavigation() {
+    var nav = document.getElementById("mainTabs");
+    if (!nav) return;
+
+    nav.addEventListener("click", function (ev) {
+      var btn = ev.target.closest(".main-tab-btn");
+      if (!btn) return;
+      var targetTab = btn.getAttribute("data-tab");
+      if (!targetTab) return;
+
+      document.querySelectorAll("#mainTabs .main-tab-btn").forEach(function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+
+      document.querySelectorAll(".tab-panel").forEach(function (panel) {
+        panel.classList.toggle("active", panel.id === "panel-" + targetTab);
+      });
+
+      App.renderAll();
+    });
+  }
+
+  App.renderAll = function () {
+    renderHeaderDate();
+
+    if (App.DashboardUI) {
+      if (App.DashboardUI.renderBudgetGraphics) App.DashboardUI.renderBudgetGraphics();
+      if (App.DashboardUI.renderStockCards) App.DashboardUI.renderStockCards();
+      if (App.DashboardUI.renderPeriodReport) App.DashboardUI.renderPeriodReport();
+      if (App.DashboardUI.renderEntryRows) App.DashboardUI.renderEntryRows();
+      if (App.DashboardUI.renderHistory) App.DashboardUI.renderHistory();
+    }
+
     if (App.TabsUI) {
-      App.TabsUI.renderArchive();
-      App.TabsUI.renderCardCheck();
-      App.TabsUI.renderWishlist();
-      App.TabsUI.renderSettings();
+      if (App.TabsUI.renderArchive) App.TabsUI.renderArchive();
+      if (App.TabsUI.renderCardCheck) App.TabsUI.renderCardCheck();
+      if (App.TabsUI.renderWishlist) App.TabsUI.renderWishlist();
+      if (App.TabsUI.renderSettings) App.TabsUI.renderSettings();
     }
   };
 
-  function bindGlobalEvents() {
-    var mainTabs = document.getElementById("mainTabsNav");
-    if (mainTabs) {
-      mainTabs.addEventListener("click", function (ev) {
-        var btn = ev.target.closest(".main-tab-btn");
-        if (!btn) return;
-        var targetTab = btn.getAttribute("data-tab");
-        document.querySelectorAll(".main-tab-btn").forEach(function (b) {
-          b.classList.toggle("active", b === btn);
-        });
-        ["dashboard", "archive", "cardcheck", "wishlist", "settings"].forEach(function (tName) {
-          var sec = document.getElementById("tab-" + tName);
-          if (sec) sec.style.display = (tName === targetTab) ? "block" : "none";
-        });
-        if (targetTab === "archive" && App.TabsUI) App.TabsUI.renderArchive();
-        if (targetTab === "cardcheck" && App.TabsUI) App.TabsUI.renderCardCheck();
-        if (targetTab === "wishlist" && App.TabsUI) App.TabsUI.renderWishlist();
-        if (targetTab === "settings" && App.TabsUI) App.TabsUI.renderSettings();
-      });
-    }
+  document.addEventListener("DOMContentLoaded", function () {
+    bindMainNavigation();
+    if (App.DashboardUI && App.DashboardUI.bindEvents) App.DashboardUI.bindEvents();
+    if (App.TabsUI && App.TabsUI.bindEvents) App.TabsUI.bindEvents();
 
-    if (App.DashboardUI) App.DashboardUI.bindEvents();
-    if (App.TabsUI) App.TabsUI.bindEvents();
-  }
-
-  bindGlobalEvents();
-  S.loadInitialData(function () {
+    evaluateWeeklyTankSettlement();
     App.renderAll();
+
+    S.loadInitialData(function () {
+      evaluateWeeklyTankSettlement();
+      App.renderAll();
+      S.syncDailySnapshotIfNeeded();
+    });
   });
-  App.renderAll();
-  S.syncDailySnapshotIfNeeded();
 })();

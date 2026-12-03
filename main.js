@@ -5,8 +5,9 @@
 
   var TAB_IDS = ["dashboard", "household", "archive", "cardcheck", "wishlist", "settings"];
   var selectedAuthUser = "me";
+  var currentTabId = "dashboard";
 
-  function renderHeaderDate() {
+  function renderHeaderAndTabVisibility() {
     var today = S.getTodayLocal();
     var el = document.getElementById("todayDisplay");
     if (el) {
@@ -15,6 +16,19 @@
     var userPill = document.getElementById("currentUserPill");
     if (userPill) {
       userPill.textContent = S.currentUser ? S.getUserLabel(S.currentUser) : "未ログイン";
+    }
+
+    var isPt = S.isPartner();
+    var nav = document.getElementById("mainTabsNav");
+    var cardBtn = document.getElementById("cardcheckTabBtn");
+    if (nav) {
+      nav.classList.toggle("tabs-5", isPt);
+    }
+    if (cardBtn) {
+      cardBtn.style.display = isPt ? "none" : "";
+    }
+    if (isPt && currentTabId === "cardcheck") {
+      switchMainTab("dashboard");
     }
   }
 
@@ -67,6 +81,11 @@
   }
 
   function switchMainTab(targetTab) {
+    if (S.isPartner() && targetTab === "cardcheck") {
+      targetTab = "dashboard";
+    }
+    currentTabId = targetTab;
+
     document.querySelectorAll("#mainTabsNav .main-tab-btn").forEach(function (btn) {
       btn.classList.toggle("active", btn.getAttribute("data-tab") === targetTab);
     });
@@ -157,7 +176,7 @@
         var pin = String((pinInp && pinInp.value) || "").trim();
         if (!pin) {
           var errEl = document.getElementById("authErrorMsg");
-          if (errEl) errEl.textContent = "PINコードを入力してください。";
+          if (errEl) errEl.textContent = "暗証番号を入力してください。";
           return;
         }
         S.setAuth(selectedAuthUser, pin);
@@ -167,7 +186,7 @@
   }
 
   App.renderAll = function () {
-    renderHeaderDate();
+    renderHeaderAndTabVisibility();
 
     if (App.DashboardUI) {
       if (App.DashboardUI.renderBudgetGraphics) App.DashboardUI.renderBudgetGraphics();
@@ -180,7 +199,7 @@
     if (App.TabsUI) {
       if (App.TabsUI.renderHousehold) App.TabsUI.renderHousehold();
       if (App.TabsUI.renderArchive) App.TabsUI.renderArchive();
-      if (App.TabsUI.renderCardCheck) App.TabsUI.renderCardCheck();
+      if (!S.isPartner() && App.TabsUI.renderCardCheck) App.TabsUI.renderCardCheck();
       if (App.TabsUI.renderWishlist) App.TabsUI.renderWishlist();
       if (App.TabsUI.renderSettings) App.TabsUI.renderSettings();
     }
